@@ -30,3 +30,8 @@ static inline unsigned numeric_ip(const char *name) {
     }
     return *name ? 0 : ip;
 }
+static inline uint32_t pseudo(uint32_t peer, unsigned protocol, unsigned len) {
+    return (LOCAL_IP >> 16) + (LOCAL_IP & 65535) + (peer >> 16) + (peer & 65535) + protocol +
+           len;
+}
+unsigned lookup_ip(const char *name);

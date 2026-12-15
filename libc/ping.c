@@ -2,8 +2,8 @@
 #include <stdio.h>
 int main(int argc, char **argv) {
     const char *host = argc > 1 ? argv[1] : "10.0.2.2";
-    unsigned ip = numeric_ip(host);
-    if (!ip || invoke(SYS_NET, NET_ARP, 0, 0) < 0) {
+    unsigned ip = invoke(SYS_NET, NET_ARP, 0, 0) < 0 ? 0 : lookup_ip(host);
+    if (!ip) {
         puts("ping: address unavailable");
         return 1;
     }
