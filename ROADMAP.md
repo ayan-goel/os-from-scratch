@@ -206,3 +206,24 @@ standalone, licensed implementation that can run entirely against the
 guest libc. Test compilation from a saved source file, verify a computed
 answer, and check diagnostics for invalid source. Keep compiler bytecode
 distinct from AArch64 ELF executables in the documentation.
+
+## Verification record
+
+- `tests/image.py`, `tests/loader.py` and `tests/boot.py` check disk binaries,
+  invalid executables and scheduling. `tests/programs.py` runs the process,
+  descriptor, pipe, memory, libc and filesystem tests plus cksum and c4.
+- `tests/format_disk.py`, `tests/disk.py` and `tests/notes.py` check migration,
+  recovery, directory operations, permissions and reopening after restart.
+- `tests/memory.py` exercises protected writes, execute-never pages,
+  copy-on-write, frame reuse and continued execution after a user fault.
+- `tests/network.py` checks ARP, ping, DNS and a fresh multi-packet HTTP
+  response against an independent host checksum.
+- `tests/smp.py` boots one, two and four CPUs and exercises all policies.
+  `tests/bench.py` checks the two published 120-boot matrices and fresh
+  guest samples. See the [multicore results](benchmarks/arm64/smp/matrix.csv).
+- `tests/desktop.py`, `tests/tasks.py`, `tests/snake.py` and
+  `tests/isolation.py` cover window behavior, process controls, game input,
+  crash isolation and relaunch. `make demo` captures the [guest GIF](docs/summit.gif).
+- The release checks use Linux TCG. The Linux launcher uses SDL after
+  the GTK backend stalled during a graphical boot on the test host.
+  Apple Silicon HVF and Cocoa remain a separate host check.

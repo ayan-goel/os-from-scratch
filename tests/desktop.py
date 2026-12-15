@@ -35,15 +35,19 @@ class Screen:
         self.point(x, y, True)
         self.point(x, y, False)
 
-    def press(self, key, ctrl=False):
+    def press(self, key, ctrl=False, shift=False):
         def event(code, down):
             return dict(type="key", data=dict(down=down, key=dict(type="qcode", data=code)))
-        keys = ["ctrl", key] if ctrl else [key]
+        keys = (["ctrl"] if ctrl else []) + (["shift"] if shift else []) + [key]
         self.input(*(event(k, True) for k in keys), *(event(k, False) for k in reversed(keys)))
 
     def type(self, line):
         for c in line:
-            self.press({" ": "spc", "\n": "ret", ".": "dot", "-": "minus"}.get(c, c))
+            shifted = {"(": "9", ")": "0", "{": "bracket_left", "}": "bracket_right",
+                       "*": "8", "_": "minus", ":": "semicolon"}
+            plain = {" ": "spc", "\n": "ret", ".": "dot", "-": "minus",
+                     ";": "semicolon", "/": "slash", "=": "equal"}
+            self.press(shifted.get(c, plain.get(c, c)), shift=c in shifted)
 
     def pixel(self, x, y):
         path = Path("build/probe.ppm").absolute()

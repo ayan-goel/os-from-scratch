@@ -1,8 +1,8 @@
 # Summit
 
 Summit is an ARM64 operating system built from scratch in C and assembly.
-Save a file in Editor, find it in Files after a reboot, fetch a web page
-and check its CRC. Run CPU workers while you play Snake, then switch the
+Write and compile C in the guest, edit your program, reboot and run it
+again. Fetch a web page and check its CRC. Run CPU workers while you play Snake, then switch the
 scheduler in Tasks. Each window belongs to a separate user process.
 
 ![Summit running two user processes in Terminal with the V2 policy selected in Tasks](docs/desktop.png)
@@ -31,7 +31,7 @@ The default is two CPUs. Choose one to four with `make run CPUS=4`. Use
 `make run ACCEL=tcg` for software emulation. The automated checks run on
 Linux with TCG. The HVF and Cocoa path still needs an Apple Silicon test.
 
-On Ubuntu 24.04, install the tools and start the GTK window with the same target.
+On Ubuntu 24.04, install the tools and start the SDL window with the same target.
 
 ```sh
 sudo apt install make clang llvm lld python3 qemu-system-arm qemu-system-gui seabios
@@ -49,7 +49,7 @@ make run
 3. **Editor** opens `notes.txt`. Type something and click Save or press
    Control-S. Tab switches between the filename and the body. Use the
    arrow keys to edit. Close the window with the × and reopen it from
-   the top bar. An unsaved buffer survives closing the window only.
+   the top bar. The editor retains unsaved text until you quit QEMU or discard it.
 4. **Files** opens folders and documents by name. Click an icon or use
    the arrow keys to select an item. Choose Rename or Delete, then Enter
    to confirm or Esc to cancel. New folder takes a name and Enter. Quit QEMU, run `make run` again and
@@ -61,6 +61,14 @@ Click any title bar to focus and drag it. The taskbar clock shows UTC.
 The terminal also accepts `help`, `ls`, `cat README`, `write name text`,
 `run init`, `stats`, `sched rr`, `trace 32`, `cycles` and `clear`. Trace
 records go to the host terminal that launched QEMU.
+
+### Try a crash without taking down the desktop
+
+Leave a sentence unsaved in Editor. Open Snake and press Control-K.
+That deliberately attempts a write to kernel memory. The kernel reports
+a process fault in Terminal, closes Snake and releases its pages. Keep
+typing in Editor, save, then click Snake again. Use `ps` to see its new
+PID. [The isolation test](tests/isolation.py) drives the same sequence.
 
 ## Compile a program inside Summit
 
@@ -77,6 +85,8 @@ expression in Editor, save and rerun. The compiler runs at EL0 and
 executes its own bytecode. It supports a C subset with functions, loops
 and pointers. It does not emit native ARM64 binaries. The other upstream
 port is sbase cksum. Doom is not included.
+
+![Editing main.c after compiling it in the guest](docs/editor.png)
 
 ## Files and networking
 
@@ -150,7 +160,7 @@ both data images.
 | Input | [Virtio MMIO queues](arm/virtio.c) for a US keyboard and absolute tablet. |
 | Storage | [System image builder](tools/mksystem.py) and [writable inode tree](arm/store.c) on separate virtio block devices. |
 
-The boot loader reads the program disk into a kernel cache. Each launch
+At boot the kernel reads the program disk into a kernel cache. Each launch
 validates the AArch64 ELF and maps its code and data into a private 2 MiB
 user range. Programs are statically linked. The kernel handles shell
 built-ins and owns the display. The [five GUI clients](apps) run at EL0
@@ -169,9 +179,13 @@ manager, desktop clipboard or multi-user security model.
 | `make report` | Regenerate the analysis from the archived ARM64 serial logs |
 | `make paper` | Build the ARM64 paper from the published tables and figures using pdfLaTeX |
 
-Tests use Python 3's standard library and QEMU with PNG support. Screenshots
-land in `build/`. [The demo script](tests/demo.py) saves a note, restarts
-the VM, reads the note and plays Snake. Its frames are spaced one second
+Tests use Python 3.10+, the host POSIX `cksum` and QEMU with PNG support.
+The DNS check needs a working resolver. The HTTP test serves a unique
+page on loopback, downloads it via the guest NIC and compares its CRC.
+Screenshots
+land in `build/`. [The demo script](tests/demo.py) compiles C, edits the
+source, restarts the VM, runs it again and [plays Snake](docs/snake.png)
+before deliberately crashing and restarting that client. Its frames are spaced one second
 apart for readability. Tests and the demo use temporary disks.
 
 ## Scheduler deep dive
@@ -188,11 +202,11 @@ Darker cells show larger counts within each row of each panel.
 
 | Policy | Events, 1 / 2 CPUs | Dispatches, 1 / 2 | Cycles per call, 1 / 2 | Cycles per successful pick, 1 / 2 |
 | --- | ---: | ---: | ---: | ---: |
-| Round-robin | 884 / 892 | 342 / 345 | 472.8 / 550.3 | 39.7 / 41.0 |
-| MLFQ | 693 / 696 | 231 / 232 | 2368.4 / 2796.8 | 1070.1 / 1093.2 |
-| V1 burst predictor | 893 / 897 | 345 / 347 | 805.4 / 801.1 | 817.6 / 815.1 |
-| V2 classifier | 685 / 685 | 241 / 241 | 2519.4 / 2852.8 | 1606.4 / 1612.3 |
-| Contextual bandit | 884 / 893 | 342 / 346 | 847.6 / 943.3 | 522.4 / 512.6 |
+| Round-robin | 884 / 894 | 342 / 346 | 472.8 / 548.4 | 39.7 / 40.8 |
+| MLFQ | 693 / 696 | 231 / 232 | 2368.4 / 2777.9 | 1070.1 / 1093.6 |
+| V1 burst predictor | 893 / 899 | 345 / 348 | 805.4 / 801.3 | 817.6 / 815.3 |
+| V2 classifier | 685 / 685 | 241 / 241 | 2519.4 / 2852.9 | 1606.4 / 1612.3 |
+| Contextual bandit | 884 / 894 | 342 / 346 | 847.6 / 951.6 | 522.4 / 521.7 |
 
 Counts sum the eight workloads once. Costs give each workload equal
 weight, using the median of three per-run means. A call includes any
