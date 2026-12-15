@@ -4,6 +4,8 @@ import struct
 
 disk = Path("build/system.img").read_bytes()
 magic, count = struct.unpack_from("<8sI", disk)
+import subprocess
+assert b"_binary_user_" not in subprocess.check_output(["strings", "build/os.elf"])
 assert magic == b"SUMELF01" and 10 <= count <= 64
 last = 4096
 names = set()

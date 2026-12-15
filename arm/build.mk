@@ -13,8 +13,7 @@ ACC = $(LLVM)clang --target=aarch64-none-elf -mgeneral-regs-only -ffreestanding 
 ALD = $(LLD)ld.lld
 ARM_SRC := $(wildcard arm/*.c) kernel/sched.c kernel/shell.c \
            kernel/trace.c kernel/ring.c kernel/io.c
-ARM_OBJ := build/arm/boot.o $(patsubst %.c,build/%.o,$(ARM_SRC)) \
-           $(patsubst %,build/user/%_bin.o,$(USER_PROGS))
+ARM_OBJ := build/arm/boot.o $(patsubst %.c,build/%.o,$(ARM_SRC))
 ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -nic none -m 256M -smp 1 \
             -kernel build/os.elf -serial stdio -monitor none -global virtio-mmio.force-legacy=false \
   -drive file=build/system.img,format=raw,readonly=on,if=none,id=system -device virtio-blk-device,drive=system
@@ -42,6 +41,8 @@ run: arm summit.img
 	$(ARM_QEMU) -name Summit -accel $(ACCEL) -cpu $(VCPU) \
 	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES)
 test: arm
+	python3 tests/image.py
+	python3 tests/loader.py
 	python3 tests/boot.py
 	python3 tests/bench.py
 	python3 tests/desktop.py
@@ -56,7 +57,7 @@ arm: build/os.elf build/system.img
 headless: arm
 	$(ARM_QEMU) -cpu cortex-a72 -accel tcg -display none
 
-build/os.elf: $(ARM_OBJ) arm/kernel.ld
+build/os.elf: $(ARM_OBJ) arm/kernel.ld arm/build.mk
 	$(ALD) -T arm/kernel.ld -o $@ $(ARM_OBJ)
 # These arithmetic workloads intentionally wrap their signed accumulators.
 build/%.o: %.c
@@ -65,9 +66,6 @@ build/%.o: %.c
 build/arm/boot.o: arm/boot.S arm/font.raw
 	@mkdir -p $(@D)
 	$(ACC) -c $< -o $@
-build/user/%_bin.o: build/user/%.o build/user/ulib.o arm/user.ld
-	$(ALD) -T arm/user.ld --oformat=binary -o build/user/$*.bin $< build/user/ulib.o
-	cd build && $(LLVM)llvm-objcopy -I binary -O elf64-littleaarch64 -B aarch64 user/$*.bin user/$*_bin.o
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
 
