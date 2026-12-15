@@ -73,13 +73,13 @@ build/%.o: %.c
 	$(ACC) $(if $(filter user/%,$<),-fwrapv) -c $< -o $@
 build/arm/boot.o: arm/boot.S arm/font.raw
 	@mkdir -p $(@D)
-	$(ACC) -c $< -o $@
+	$(filter-out -mgeneral-regs-only,$(ACC)) -c $< -o $@
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
 TOOLS := c4 wget dns ping net libtest cksum fstest fs
-PROGRAMS := $(USER_PROGS) zero protect cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
+PROGRAMS := $(USER_PROGS) zero protect wadtest cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o

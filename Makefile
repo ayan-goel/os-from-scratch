@@ -26,3 +26,4 @@ clean: clean-riscv
 
 include arm/build.mk
 include kernel/riscv.mk
+include game/build.mk

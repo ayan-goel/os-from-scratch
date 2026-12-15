@@ -69,6 +69,8 @@ static void arm_timer(void) {
     __asm__ volatile("isb");
 }
 void board_init(void) {
+    WRITE(cpacr_el1, 3UL << 20);
+    __asm__ volatile("isb");
     mmu();
     // virt places a redistributor and SGI frame at a 128 KiB stride per core.
     unsigned offset = cpu_id() * 0x20000;
