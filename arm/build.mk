@@ -67,5 +67,5 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 build/user/%_bin.o: build/user/%.o build/user/ulib.o arm/user.ld
 	$(ALD) -T arm/user.ld --oformat=binary -o build/user/$*.bin $< build/user/ulib.o
 	cd build && $(LLVM)llvm-objcopy -I binary -O elf64-littleaarch64 -B aarch64 user/$*.bin user/$*_bin.o
-.PRECIOUS: build/user/%.o
+.SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)

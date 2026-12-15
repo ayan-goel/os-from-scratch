@@ -1,0 +1,30 @@
+{
+  "command": [
+    "qemu-system-aarch64",
+    "-machine",
+    "virt,gic-version=3",
+    "-nic",
+    "none",
+    "-cpu",
+    "cortex-a72,pmu=on",
+    "-m",
+    "256M",
+    "-smp",
+    "1",
+    "-display",
+    "none",
+    "-serial",
+    "stdio",
+    "-monitor",
+    "none",
+    "-accel",
+    "tcg",
+    "-icount",
+    "shift=0,sleep=on",
+    "-kernel",
+    "build/os.elf"
+  ],
+  "host": "Linux x86_64",
+  "kernel_sha256": "9a8bf268edf840f82dcb47852571af5353fdc1c969d813952277ce8f2db347b7",
+  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)"
+}
