@@ -1,0 +1,92 @@
+"""Exercise the README through virtual input in the documented order."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from desktop import desktop, settle
+from disk import drive
+
+with TemporaryDirectory() as tmp:
+    volume = Path(tmp, "notes.img")
+    volume.write_bytes(bytes(2 << 20))
+    with desktop(*drive(volume)) as ui:
+        def command(line, expected):
+            ui.type(line + "\n")
+            ui.expect(expected)
+            settle(ui)
+
+        command("run spin 2", "spawned pid 4")
+        command("ps", "spin")
+        ui.press("up")
+        ui.press("down")
+        for x, name in [(668, "mlfq"), (847, "v2"), (935, "bandit")]:
+            ui.click(x, 496)
+            ui.expect("sched: switched to " + name)
+            settle(ui)
+        ui.click(200, 24)
+        settle(ui)
+        command("quantum 5", "quantum: set to 5 ms")
+        command("kill 3", "killed pid 3")
+        command("kill 4", "killed pid 4")
+        ui.click(450, 22)
+        settle(ui)
+        ui.type("first")
+        ui.press("tab")
+        ui.press("tab")
+        ui.press("s", ctrl=True)
+        ui.expect("Saved document notes.txt")
+        settle(ui)
+        ui.type(" edit")
+        settle(ui)
+        ui.click(752, 233)
+        settle(ui)
+        ui.click(451, 20)
+        settle(ui)
+        ui.click(700, 278)
+        ui.expect("Saved document notes.txt")
+        ui.expect("first edit", "cat notes.txt")
+        ui.click(340, 20)
+        settle(ui)
+        ui.press("down")
+        ui.click(780, 490)
+        settle(ui)
+        ui.press("esc")
+        settle(ui)
+        ui.capture("walkthrough")
+    with desktop(*drive(volume)) as ui:
+        ui.click(340, 20)
+        settle(ui)
+        ui.click(670, 274)
+        settle(ui)
+        ui.capture("readback")
+        ui.click(180, 20)
+        settle(ui)
+        ui.type("cat notes.txt\n")
+        ui.expect("first edit")
+        ui.click(725, 23)
+        settle(ui)
+        ui.press("spc")
+        ui.press("w")
+        settle(ui)
+        ui.click(460, 23)
+        settle(ui)
+        ui.click(725, 23)
+        settle(ui)
+        ui.capture("paused")
+        # Compare the entire status text against a deliberate Space pause.
+        # This catches even a one-frame focus switch without relying on a timer.
+        def status():
+            path = Path("build/status.ppm").absolute()
+            ui.command("screendump", filename=str(path))
+            rgb = path.read_bytes().split(b"\n", 3)[3]
+            return b"".join(rgb[3*(y*1024+600):3*(y*1024+708)] for y in range(216, 236))
+        switched = status()
+        ui.press("r")
+        ui.press("spc")
+        settle(ui)
+        assert switched != status()
+        ui.press("spc")
+        settle(ui)
+        assert switched == status()
+        ui.press("r")
+        settle(ui)
+        assert ui.pixel(471, 386) == 0xD4FF86
+print("PASS README walkthrough, policy changes, unsaved buffer, restart and focus")

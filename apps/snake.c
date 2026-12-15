@@ -38,6 +38,11 @@ static void place(void) {
     }
 }
 void snake_key(int c) {
+    if (c == -3) {
+        if (phase == PLAYING)
+            phase = PAUSED;
+        return;
+    }
     // Ctrl-K deliberately faults in this EL0 client for the isolation demo.
     if (c == 11)
         *(volatile unsigned *)0x40080000UL = 1;

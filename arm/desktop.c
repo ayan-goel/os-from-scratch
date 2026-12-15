@@ -28,6 +28,9 @@ static int remove_window(int app) {
 void show(int app) {
     if (!server_launch(app))
         return;
+    // Preserve the focus edge even if two clicks arrive between redraws.
+    if (focus() == SNAKE && app != SNAKE)
+        server_input(SNAKE, -3, 0, 0);
     remove_window(app);
     order[count++] = app;
     dirty = 1;
