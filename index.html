@@ -1,23 +1,71 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Summit · ARM64</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="style.css"></head>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Summit OS · ARM64</title>
+  <meta name="description" content="Boot Summit, an ARM64 operating system running locally in QEMU WebAssembly.">
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header><div class="brand"><svg viewBox="0 0 48 28" width="38" aria-hidden="true"><path fill="#a798ff" d="M0 26 21 1l20 25Z"/><path fill="#ffbfab" d="M18 26 32 5l16 21Z"/></svg>Summit</div>
-<span id="state">Loading emulator</span><nav><button id="guide">Controls</button><button id="restart">Restart</button>
-<button id="expand">Fullscreen</button></nav></header>
-<main>
-<div id="glass"><canvas tabindex="0" width="1024" height="768" aria-label="Live Summit desktop"></canvas>
-<div id="cover"><div class="mark"></div><h1>Starting Summit</h1><div id="detail">Loading emulator and disks</div></div></div>
-</main>
-<footer><span>ARM64 &nbsp; / &nbsp; QEMU Wasm</span><button id="logs">Serial console</button><span id="disk"></span></footer>
-<dialog><button id="close">Close</button><article id="how">
-<h2>Inside Summit</h2><p>This tab runs a real ARM64 guest. Click a title bar to focus or drag it. Use a physical keyboard for typing and games.</p>
-<h3>Terminal</h3><p>Type <code>ps</code> to list processes or <code>help</code> for commands. Try compiling C right in the guest.</p>
-<pre>write main.c int main(){return 6*7;}
+  <header>
+    <h1><svg class="logo" viewBox="0 0 36 24" aria-hidden="true">
+      <path fill="currentColor" d="M0 22 13 2l4 6L8 22zm12 0L23 5l11 17h-8l-3-5-3 5z"/>
+    </svg>Summit<span>OS</span></h1>
+    <span id="state" role="status">Starting</span>
+    <nav aria-label="Virtual machine">
+      <button id="guide" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m2 0h1m2 0h1m2 0h1m2 0h.2M6 12h1m2 0h1m2 0h1m2 0h1m2 0h.2M8 15h8"/></svg>Controls
+      </button>
+      <button id="logs" aria-haspopup="dialog" aria-label="Serial console">
+        <svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8-1h8"/></svg>Console
+      </button>
+      <button id="restart"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Restart</button>
+      <button id="expand"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>Fullscreen</span></button>
+    </nav>
+  </header>
+  <main>
+    <div id="monitor">
+      <div id="glass">
+        <canvas tabindex="0" width="1024" height="768" aria-label="Summit desktop" aria-describedby="release"></canvas>
+        <section id="cover" aria-live="polite">
+          <div class="boot">
+            <div id="phase">ARM64 · QEMU Wasm</div>
+            <h2 id="heading">Starting Summit</h2>
+            <p id="detail">Loading the emulator and disks…</p>
+            <progress aria-label="Boot in progress"></progress>
+            <button id="retry" hidden>Try again</button>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <span id="spec">ARM64 <b>·</b> 1 CPU <b>·</b> 256 MiB</span>
+        <span id="release"><kbd>Shift</kbd> <kbd>Tab</kbd> Release keyboard</span>
+        <span id="disk" role="status"></span>
+      </footer>
+    </div>
+  </main>
+  <noscript>This desktop needs JavaScript and WebAssembly. Enable JavaScript and reload.</noscript>
+  <dialog aria-labelledby="dialog-name">
+    <div class="dialog-head">
+      <h2 id="dialog-name">Controls</h2>
+      <button id="close" aria-label="Close dialog" autofocus><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+    </div>
+    <article id="how">
+      <p>Click the desktop to type. Press <kbd>Shift</kbd> <kbd>Tab</kbd> to return to the browser controls. Drag a title bar to move a window.</p>
+      <h3>Terminal</h3>
+      <p>Type <code>ps</code> to list processes or <code>help</code> for commands. To compile a program, enter both lines in order.</p>
+      <pre>write main.c int main(){return 6*7;}
 c4 main.c</pre>
-<h3>Editor</h3><p>Use Tab for the filename and Control-S to save. Files are stored in this browser. Only run one tab at a time.</p>
-<h3>Freedoom</h3><p>Click the orange F in the taskbar. Arrows move and turn, A/D strafe, E uses, Space fires and Esc opens the menu. The first level may take time to load.</p>
-<p>One virtual CPU, no guest network, no audio. Use the native QEMU build for networking and faster gameplay.</p>
-<p><a href="credits.html" target="_blank" rel="noopener">Sources and licenses</a></p>
-</article><pre id="uart" hidden></pre></dialog>
-<script type="module" src="main.js"></script></body></html>
+      <h3>Editor</h3>
+      <p>Switch fields with <kbd>Tab</kbd>. Save with <kbd>Ctrl</kbd> <kbd>S</kbd>. Wait for “Saved locally” before leaving. Open one tab at a time.</p>
+      <h3>Games</h3>
+      <p>Snake uses the arrow keys and Space. In Freedoom, move and turn with arrows, strafe with A/D, use E, fire with Space and open the menu with Esc.</p>
+      <p class="note">QEMU runs locally in WebAssembly. Guest networking and audio are disabled. Use a physical keyboard for typing and games.</p>
+      <a href="credits.html" target="_blank" rel="noopener">Sources and licenses ↗</a>
+    </article>
+    <pre id="uart" tabindex="0" aria-label="Serial output" hidden></pre>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

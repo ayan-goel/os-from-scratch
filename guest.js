@@ -4,14 +4,13 @@ const files = ["kernel", "system", "freedoom"];
 const diskSize = 2 * 1024 * 1024;
 
 
-async function unpack(name) {
-  const urls = name === "freedoom" ? ["free-0.part","free-1.part","free-2.part"] : [name+".gz"];
-  const parts=await Promise.all(urls.map(async url=>{
-    const res = await fetch(url);
-    if (!res.ok) throw Error("Could not load "+url);
-    return res.arrayBuffer();
+async function unpack(name, files = [name + ".gz"]) {
+  const payload = await Promise.all(files.map(async path => {
+    const response = await fetch(path);
+    if (!response.ok) throw Error("Could not load " + name + ". Check your connection and retry.");
+    return response.arrayBuffer();
   }));
-  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+  const bytes = new Uint8Array(await new Blob(payload).arrayBuffer());
   if (bytes[0] !== 31 || bytes[1] !== 139) return bytes;
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -38,24 +37,25 @@ function transaction(db, bytes) {
 
 function locate(memory, layout) {
   // QEMU allocates guest RAM at a different address each boot. Match the
-  // loaded kernel entry on a page boundary, then check the taskbar color
-  // to distinguish the active framebuffer from the ELF file in MEMFS.
+  // loaded kernel entry and the display address published by the running
+  // guest to distinguish mapped RAM from the original ELF in MEMFS.
   for (let i=0; i<memory.length; i+=1024) {
     if (memory[i] !== layout.entry[0]) continue;
     const pixel = i + layout.offset/4;
-    if (memory[pixel] === 0x15192f && layout.entry.every((v,k) => memory[i+k] === v))
+    if (memory[i+layout.display/4] === layout.address && layout.entry.every((v,k) => memory[i+k] === v))
       return pixel;
   }
   return 0;
 }
 
-export async function launch(canvas, status, disk, serial) {
+export async function launch(canvas, status, disk, serial, fail) {
   const db = await storage().catch(() => null);
   const saved = db && await transaction(db);
   if (saved && saved.length !== diskSize) throw Error("Local volume has an unexpected size");
   const notes = saved || new Uint8Array(diskSize);
-  const [binary, layout, ...images] = await Promise.all([
-    unpack("emulator"), fetch("layout.json").then(r => r.json()), ...files.map(unpack)
+  const layout = await fetch("layout.json").then(r => r.json());
+  const [binary, ...images] = await Promise.all([
+    unpack("emulator"), ...files.map(name => unpack(name, name === "freedoom" ? layout.parts : undefined))
   ]);
   status("Booting ARM64");
 
@@ -84,23 +84,28 @@ export async function launch(canvas, status, disk, serial) {
     onRuntimeInitialized() {
       config.TTY.stream_ops.poll = () => 4;
     },
-    onAbort(reason) { status("Emulator stopped. " + reason); }
+    onAbort() { fail("QEMU stopped. Try restarting in a 64-bit desktop browser."); }
   };
   const instance = await boot(config);
   const fs = instance.summitFS;
   const ctx = canvas.getContext("2d", {alpha:false});
   const frame = ctx.createImageData(1024,768);
   const dest = new Uint32Array(frame.data.buffer);
-  let offset = 0, last = 0;
+  let offset = 0, last = 0, shown = 0;
   function paint(now) {
     requestAnimationFrame(paint);
     if (now-last < 40 || !offset) return;
     last = now;
     const src = instance.HEAPU32;
+    const seq = offset + (layout.display-layout.offset)/4 + 1;
+    const frameId = Atomics.load(src,seq);
+    if (frameId === shown || (frameId & 1)) return;
     for (let i=0;i<dest.length;i++) {
       const c=src[offset+i];
       dest[i] = 0xff000000 | ((c&255)<<16) | (c&0xff00) | ((c>>16)&255);
     }
+    if (Atomics.load(src,seq) !== frameId) return;
+    shown = frameId;
     ctx.putImageData(frame,0,0);
   }
   let stamp = fs.stat("/notes").mtime.getTime();
@@ -141,7 +146,7 @@ export async function launch(canvas, status, disk, serial) {
       if (log.includes("PANIC") || (!offset && performance.now()-start>60000)) {
         clearInterval(monitor);
         const reason = log.includes("PANIC") ? "Kernel stopped" : "Boot timed out";
-        status(reason);
+        fail(reason + ". Open Console for the kernel log.");
         reject(Error(reason));
       }
       sync().catch(() => disk("Save failed"));
