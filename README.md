@@ -2,8 +2,7 @@
 
 Summit is an ARM64 operating system built from scratch in C and assembly.
 Write and compile C in the guest, edit your program, reboot and run it
-again. Fetch a web page and check its CRC. Run CPU workers while you play Snake, then switch the
-scheduler in Tasks. Each window belongs to a separate user process.
+again. Fetch a web page and check its CRC. Launch Freedoom from the taskbar and switch schedulers in Tasks. Each window belongs to a separate user process.
 
 ![Summit running two user processes in Terminal with the V2 policy selected in Tasks](docs/desktop.png)
 
@@ -15,7 +14,7 @@ Install the Xcode Command Line Tools if you don't already have Git and Make.
 Then, with [Homebrew](https://brew.sh) installed, run the following from this checkout.
 
 ```sh
-brew install llvm lld qemu python
+brew install llvm lld qemu python zstd
 make run
 ```
 
@@ -34,9 +33,26 @@ Linux with TCG. The HVF and Cocoa path still needs an Apple Silicon test.
 On Ubuntu 24.04, install the tools and start the SDL window with the same target.
 
 ```sh
-sudo apt install make clang llvm lld python3 qemu-system-arm qemu-system-gui seabios
+sudo apt install make clang llvm lld python3 curl binutils zstd qemu-system-arm qemu-system-gui seabios
 make run
 ```
+
+## Play Freedoom
+
+Click **Freedoom** on the taskbar or type `doom` in Terminal. The game
+opens in the first level. Its art and levels come from **Freedoom Phase 1**.
+Use the arrow keys to move and turn, A/D to strafe, E to use, Space to
+fire and Esc for the menu. Close the window with the ×. Sound and
+game saves are unavailable.
+
+![Freedoom in its own Summit process](docs/freedoom.png)
+
+The first build downloads a pinned open-source engine and cross-runtime.
+The launcher fetches the official Freedoom archive, checks the SHA-256
+and builds a read-only game disk. To use your own compatible data,
+drop `doom1.wad` or `doom.wad` into `game-data/` beside the Makefile and
+restart with `make run`. Local files take precedence and stay out of Git.
+See [game sources, limits and licenses](game/README.md).
 
 ## Try it
 
@@ -84,7 +100,7 @@ The output starts with `exit(42)`. Open main.c in Files, change the
 expression in Editor, save and rerun. The compiler runs at EL0 and
 executes its own bytecode. It supports a C subset with functions, loops
 and pointers. It does not emit native ARM64 binaries. The other upstream
-port is sbase cksum. Doom is not included.
+port is sbase cksum. The [DoomGeneric port](game/README.md) links Picolibc for its additional C runtime needs.
 
 ![Editing main.c after compiling it in the guest](docs/editor.png)
 
@@ -163,7 +179,7 @@ both data images.
 At boot the kernel reads the program disk into a kernel cache. Each launch
 validates the AArch64 ELF and maps its code and data into a private 2 MiB
 user range. Programs are statically linked. The kernel handles shell
-built-ins and owns the display. The [five GUI clients](apps) run at EL0
+built-ins and owns the display. The [desktop clients](apps) and [game](game/guest.c) run at EL0
 with private pixel buffers. This teaching OS has no external package
 manager, desktop clipboard or multi-user security model.
 
