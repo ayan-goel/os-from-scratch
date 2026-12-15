@@ -2,6 +2,7 @@
 #include "doomgeneric.h"
 #include "doomkeys.h"
 #include "game.h"
+#include "w_file.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +16,18 @@ static int cursor;
 static int streams[16];
 static int console(char c, FILE *f) {
     (void)f;
-    return invoke(SYS_WRITE, 1, (long)&c, 1) == 1 ? 0 : -1;
+    // Batch characters to avoid a privilege transition per byte when
+    // printing startup diagnostics under the browser emulator.
+    static char buf[128];
+    static unsigned n;
+    buf[n++] = c;
+    if (c == '\n' || n == sizeof buf) {
+        unsigned size = n;
+        n = 0;
+        if (invoke(SYS_WRITE, 1, (long)buf, size) != size)
+            return -1;
+    }
+    return 0;
 }
 static FILE log_stream = FDEV_SETUP_STREAM(console, NULL, NULL, _FDEV_SETUP_WRITE);
 FILE *const stdout = &log_stream;
@@ -216,4 +228,26 @@ Wide __lshrti3(Wide x, unsigned n) {
 }
 Wide __ashlti3(Wide x, unsigned n) {
     return x << n;
+}
+
+// The read-only WAD already has an EL0 mapping. Give the engine its
+// native mapped-file path and avoid seeking a buffered stream per lump.
+static wad_file_t *wad_open(char *path);
+static void wad_close(wad_file_t *file) {
+    free(file);
+}
+static size_t wad_read(wad_file_t *file, unsigned offset, void *dst, size_t size) {
+    if (offset > file->length || size > file->length - offset)
+        return 0;
+    memcpy(dst, file->mapped + offset, size);
+    return size;
+}
+wad_file_class_t stdc_wad_file = {wad_open, wad_close, wad_read};
+static wad_file_t *wad_open(char *path) {
+    if (strcmp(path, info.filename))
+        return NULL;
+    wad_file_t *file = malloc(sizeof *file);
+    if (file)
+        *file = (wad_file_t){&stdc_wad_file, (byte *)WAD_BASE, info.length};
+    return file;
 }

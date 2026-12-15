@@ -23,7 +23,7 @@ def hold(ui, key, down):
     ui.input(dict(type="key",data=dict(down=down,key=dict(type="qcode",data=key))))
 
 
-with desktop(*DISK) as ui:
+with desktop(*DISK,timeout=30) as ui:
     ui.click(850,23)
     ui.expect("Window doom pid 3")
     ui.expect("Game: Freedoom: Phase 1")

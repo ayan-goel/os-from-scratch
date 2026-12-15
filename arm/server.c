@@ -84,11 +84,13 @@ void server_poll(int focus) {
         last = output_ring.head;
     }
     static uint64_t refresh, next;
+    // A full desktop redraw can take longer than a timer slice in Wasm.
+    // Reduce background sampling while a foreground game produces frames.
     if (!fenced && visible(TASKS) && millis() >= refresh) {
-        refresh = millis() + 350;
+        refresh = millis() + (focus==GAME?3000:600);
         clients[TASKS].requested = 1;
     }
-    if (!fenced && visible(SNAKE) && millis() >= next) {
+    if (!fenced && focus!=GAME && visible(SNAKE) && millis() >= next) {
         next = millis() + 75;
         clients[SNAKE].requested = 1;
     }

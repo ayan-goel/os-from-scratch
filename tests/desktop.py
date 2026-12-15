@@ -63,7 +63,7 @@ class Screen:
 
 
 @contextmanager
-def desktop(*extra, faults=False):
+def desktop(*extra, faults=False, timeout=10):
     with tempfile.TemporaryDirectory(dir="build") as tmp, socket.socket(socket.AF_UNIX) as listener:
         path = str(Path("build", Path(tmp).name, "qmp"))
         listener.bind(path)
@@ -72,7 +72,7 @@ def desktop(*extra, faults=False):
         with machine("-qmp", "unix:" + path, "-device", "ramfb",
                      "-global", "virtio-mmio.force-legacy=false",
                      "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device",
-                     *extra, cpus=2, faults=faults) as run:
+                     *extra, cpus=2, faults=faults, timeout=timeout) as run:
             with listener.accept()[0] as client:
                 client.settimeout(5)
                 screen = Screen(client, run)

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 
 @contextmanager
-def machine(*extra, cpus=1, faults=False, system="build/system.img"):
+def machine(*extra, timeout=10, cpus=1, faults=False, system="build/system.img"):
     args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-smp", str(cpus), "-nic", "none",
             "-cpu", "cortex-a72", "-accel", "tcg", "-m", "256M", "-display", "none",
             "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf",
@@ -22,7 +22,7 @@ def machine(*extra, cpus=1, faults=False, system="build/system.img"):
             if command:
                 vm.stdin.write(command if isinstance(command, bytes) else (command + "\n").encode())
                 vm.stdin.flush()
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + timeout
             while pattern.encode() not in data:
                 remaining = deadline - time.monotonic()
                 assert remaining > 0 and select.select([vm.stdout], [], [], remaining)[0], (pattern, data)
