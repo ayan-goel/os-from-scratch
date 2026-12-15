@@ -8,7 +8,10 @@ static unsigned noise(void) {
     return seed >> 16;
 }
 static void pine(int x, int y, int h, Color ink) {
-    for (int j = 0; j < h; j++) {
+    // Keep the loop limit explicit on QEMU-Wasm 8.2. Its JIT mishandles
+    // the carry flag in Clang’s negative induction variable optimization.
+    volatile int limit = h;
+    for (int j = 0; j < limit; j++) {
         int r = (j * 3 + (int)(noise() % 13)) / 15;
         box(x - r, y - h + j, r * 2 + 1, 1, ink);
     }
