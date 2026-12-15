@@ -8,6 +8,16 @@ again. Fetch a web page and check its CRC. Launch Freedoom from the taskbar and 
 
 [Watch the desktop demo](docs/summit.gif) · [Read the roadmap](ROADMAP.md) · [Scheduler paper](writeup/main.pdf)
 
+## Boot the desktop in Chrome
+
+The [static browser build](web/README.md) runs the AArch64 ELF in QEMU
+WebAssembly, with a local IndexedDB volume. It uses one emulated core and
+omits guest networking. The page includes Freedoom's own art and levels.
+To serve locally after installing the dependencies below, run `make web`
+and `python3 web/serve.py`, then open [localhost:8126](http://localhost:8126/).
+
+![Freedoom in the Summit desktop running in Chrome](docs/browser.png)
+
 ## Boot on an Apple Silicon Mac
 
 Install the Xcode Command Line Tools if you don't already have Git and Make.
@@ -26,7 +36,7 @@ The kernel boots inside a VM on the Mac. It needs no macOS disk access
 beyond the image and leaves the Mac's boot configuration alone.
 
 On Apple Silicon the launcher selects HVF, the host CPU and Cocoa.
-The default is two CPUs. Choose one to four with `make run CPUS=4`. Use
+The native launcher defaults to two CPUs. Choose one to four with `make run CPUS=4`. Use
 `make run ACCEL=tcg` for software emulation. The automated checks run on
 Linux with TCG. The HVF and Cocoa path still needs an Apple Silicon test.
 

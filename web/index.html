@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Summit · ARM64</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 48 28" width="38" aria-hidden="true"><path fill="#a798ff" d="M0 26 21 1l20 25Z"/><path fill="#ffbfab" d="M18 26 32 5l16 21Z"/></svg>Summit</div>
+<span id="state">Loading emulator</span><nav><button id="guide">Controls</button><button id="restart">Restart</button>
+<button id="expand">Fullscreen</button></nav></header>
+<main>
+<div id="glass"><canvas tabindex="0" width="1024" height="768" aria-label="Live Summit desktop"></canvas>
+<div id="cover"><div class="mark"></div><h1>Starting Summit</h1><div id="detail">Loading emulator and disks</div></div></div>
+</main>
+<footer><span>ARM64 &nbsp; / &nbsp; QEMU Wasm</span><button id="logs">Serial console</button><span id="disk"></span></footer>
+<dialog><button id="close">Close</button><article id="how">
+<h2>Inside Summit</h2><p>This tab runs a real ARM64 guest. Click a title bar to focus or drag it. Use a physical keyboard for typing and games.</p>
+<h3>Terminal</h3><p>Type <code>ps</code> to list processes or <code>help</code> for commands. Try compiling C right in the guest.</p>
+<pre>write main.c int main(){return 6*7;}
+c4 main.c</pre>
+<h3>Editor</h3><p>Use Tab for the filename and Control-S to save. Files are stored in this browser. Only run one tab at a time.</p>
+<h3>Freedoom</h3><p>Click the orange F in the taskbar. Arrows move and turn, A/D strafe, E uses, Space fires and Esc opens the menu. The first level may take time to load.</p>
+<p>One virtual CPU, no guest network, no audio. Use the native QEMU build for networking and faster gameplay.</p>
+<p><a href="credits.html" target="_blank" rel="noopener">Sources and licenses</a></p>
+</article><pre id="uart" hidden></pre></dialog>
+<script type="module" src="main.js"></script></body></html>
