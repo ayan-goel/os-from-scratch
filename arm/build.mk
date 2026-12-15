@@ -42,6 +42,7 @@ run: arm summit.img
 	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES)
 test: arm
 	python3 tests/boot.py
+	python3 tests/bench.py
 	python3 tests/desktop.py
 	python3 tests/disk.py
 	python3 tests/notes.py
