@@ -1,3 +1,4 @@
+CPUS ?= 2
 # Keep ELF tools independent of Apple's Mach-O compiler and linker.
 HOST_OS := $(shell uname -s)
 HOST_CPU := $(shell uname -m)
@@ -14,7 +15,7 @@ ALD = $(LLD)ld.lld
 ARM_SRC := $(wildcard arm/*.c) kernel/sched.c kernel/shell.c \
            kernel/trace.c kernel/ring.c kernel/io.c
 ARM_OBJ := build/arm/boot.o $(patsubst %.c,build/%.o,$(ARM_SRC))
-ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -netdev user,id=eth -device virtio-net-device,netdev=eth -m 256M -smp 1 \
+ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -netdev user,id=eth -device virtio-net-device,netdev=eth -m 256M -smp $(CPUS) \
             -kernel build/os.elf -serial stdio -monitor none -global virtio-mmio.force-legacy=false \
   -drive file=build/system.img,format=raw,readonly=on,if=none,id=system -device virtio-blk-device,drive=system
 .PHONY: arm headless run test demo
@@ -45,6 +46,7 @@ test: arm
 	python3 tests/loader.py
 	python3 tests/programs.py
 	python3 tests/memory.py
+	python3 tests/smp.py
 	python3 tests/network.py
 	python3 tests/boot.py
 	python3 tests/bench.py

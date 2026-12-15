@@ -68,7 +68,7 @@ def desktop(*extra):
         with machine("-qmp", "unix:" + path, "-device", "ramfb",
                      "-global", "virtio-mmio.force-legacy=false",
                      "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device",
-                     *extra) as run:
+                     *extra, cpus=2) as run:
             with listener.accept()[0] as client:
                 client.settimeout(5)
                 screen = Screen(client, run)

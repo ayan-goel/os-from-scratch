@@ -618,10 +618,11 @@ static void cmd_kill(const char *arg) {
     }
 
 #else
-    target->exit_status = -1;
-    trace_emit(EV_EXIT, pid);
+    terminate_proc(target);
 #endif
+#ifndef __aarch64__
     target->state = ZOMBIE;
+#endif
 
     out_puts("killed pid ");
     out_putdec((uint64_t)pid);

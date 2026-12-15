@@ -29,11 +29,11 @@ typedef struct {
     Space vm;
     Frame regs;
     Command args;
-    int waiting;
+    int waiting, killed;
     uint64_t brk;
 } __attribute__((aligned(4096))) Image;
 static Image images[NPROC];
-proc_t proc_table[NPROC], *current;
+proc_t proc_table[NPROC];
 uint64_t sched_total_decisions;
 static Image *image(proc_t *p) {
     return &images[p - proc_table];
@@ -52,6 +52,8 @@ static proc_t *allocate(void) {
         if (p->state)
             continue;
         *p = (proc_t){.state = EMBRYO, .pid = next++, .start_tick = ticks};
+        image(p)->killed = 0;
+        queue_assign(p - proc_table);
         active_sched->on_proc_init(p);
         trace_emit(EV_SPAWN, p->pid);
         return p;
@@ -65,7 +67,7 @@ static void sync_code(Image *im) {
     for (unsigned i = 0; i < im->vm.layout.end; i += step)
         if (im->vm.layout.perm[i / PAGE] == R_X)
             __asm__ volatile("dc cvau, %0" ::"r"(&im->vm.text[i]) : "memory");
-    __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
+    __asm__ volatile("dsb ish; ic ialluis; dsb ish; isb" ::: "memory");
 }
 static void load(proc_t *p, const void *data, const Layout *l, const char *name) {
     Image *im = image(p);
@@ -224,6 +226,17 @@ static long resize(Image *im, uint64_t *a) {
     space_sync();
     return a[8] == SYS_MMAP ? (long)(USER_TEXT_BASE + lo * PAGE) : 0;
 }
+void terminate_proc(proc_t *p) {
+    // A remote CPU may still be using the address space. Its next trap
+    // consumes the request before running the interrupted syscall.
+    if (p->state == RUNNING && p != current) {
+        image(p)->killed = 1;
+        return;
+    }
+    p->exit_status = -1;
+    p->state = ZOMBIE;
+    trace_emit(EV_EXIT, p->pid);
+}
 static void syscall(proc_t *p) {
     Image *im = image(p);
     uint64_t *x = im->regs.x;
@@ -259,9 +272,7 @@ static void syscall(proc_t *p) {
         proc_t *target = proc_find_by_pid(x[0]);
         if (!target || target->state == ZOMBIE)
             break;
-        target->exit_status = -1;
-        target->state = ZOMBIE;
-        trace_emit(EV_EXIT, target->pid);
+        terminate_proc(target);
         x[0] = 0;
         return;
     }
@@ -357,12 +368,14 @@ static void syscall(proc_t *p) {
 }
 
 static void on_tick(void) {
-    active_sched->on_periodic();
-    for (int i = 0; i < NPROC; i++) {
-        proc_t *p = &proc_table[i];
-        if (p->state == SLEEPING && !image(p)->waiting && ticks >= p->wake_tick) {
-            p->state = RUNNABLE;
-            trace_emit(EV_WAKE, p->pid);
+    if (!cpu_id()) {
+        active_sched->on_periodic();
+        for (int i = 0; i < NPROC; i++) {
+            proc_t *p = &proc_table[i];
+            if (p->state == SLEEPING && !image(p)->waiting && ticks >= p->wake_tick) {
+                p->state = RUNNABLE;
+                trace_emit(EV_WAKE, p->pid);
+            }
         }
     }
     if (current && current->state == RUNNING) {
@@ -376,6 +389,7 @@ static void on_tick(void) {
 }
 
 static void dispatch(void) {
+    queue_select();
     if (!measuring)
         current = server_ready();
     // A NULL pick can also mean end of sweep. Retry once before idling.
@@ -402,6 +416,7 @@ static void dispatch(void) {
     }
     if (!current)
         return;
+    note_dispatch(current->pid);
     sched_total_decisions++;
     current->state = RUNNING;
     current->burst_start_tick = ticks;
@@ -468,14 +483,23 @@ void boot(void) {
     out_puts("  ps            Check process IDs\n");
     out_puts("  kill 3        Stop a worker by ID\n\n");
     out_puts("Shell ready. Type help for commands.\n");
+    start_scheduling();
+    schedule_cpu();
+}
+void schedule_cpu(void) {
+    acquire_kernel();
     for (;;) {
         if (!current)
             dispatch();
         if (current) {
             space_activate(&image(current)->vm);
+            release_kernel();
             int interrupt = enter(&image(current)->regs);
             space_activate(NULL);
-            if (!interrupt) {
+            acquire_kernel();
+            if (image(current)->killed)
+                terminate_proc(current);
+            else if (!interrupt) {
                 if ((READ(esr_el1) >> 26) == 0x15)
                     syscall(current);
                 else if (!((READ(esr_el1) >> 26) == 0x24 &&
@@ -491,12 +515,16 @@ void boot(void) {
                     trace_emit(EV_EXIT, current->pid);
                 }
             }
-        } else
+        } else {
+            release_kernel();
             __asm__ volatile("wfi");
+            acquire_kernel();
+        }
         // IRQs are masked in EL1. WFI wakes on a pending PPI even while masked.
         if (timer_irq()) {
             on_tick();
-            service();
+            if (!cpu_id())
+                service();
         }
         if (current && current->state != RUNNING) {
             current->last_burst = ticks - current->burst_start_tick;

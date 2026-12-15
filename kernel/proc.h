@@ -158,7 +158,15 @@ typedef struct proc {
 /* ── Globals ─────────────────────────────────────────────────────────────── */
 
 extern proc_t  proc_table[NPROC];
-extern proc_t *current;           /* process currently running, or NULL */
+#ifdef __aarch64__
+#include "smp.h"
+extern proc_t *cpu_current[CORES];
+#define current (cpu_current[cpu_id()])
+extern uint64_t eligible_mask;
+void terminate_proc(proc_t *p);
+#else
+extern proc_t *current;
+#endif           /* process currently running, or NULL */
 
 /* T5 (Phase 3): total scheduling decisions across the kernel's lifetime.
  * Incremented in sched(); read by `stats` and the TUI sched panel. */
