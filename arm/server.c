@@ -1,5 +1,6 @@
 #include "server.h"
 #include "abi.h"
+#include "files.h"
 #include "fs.h"
 #include "io.h"
 #include "sched.h"
@@ -118,28 +119,15 @@ long window_service(proc_t *p, uint64_t *a) {
         invalidate();
         return 0;
     }
-    case SYS_DOCS: {
-        DocList *list = user_range(p, a[0], sizeof *list, 1);
-        if (!list || (app != EDITOR && app != FILES))
-            return -1;
-        memset(list, 0, sizeof *list);
-        for (int i = 0; i < SLOTS; i++)
-            if (documents[i].name && documents[i].size <= MAX_TEXT &&
-                allowed(i + 1, MODE_FILE | 0400)) {
-                Doc *d = &list->entries[i];
-                memcpy(d->name, documents[i].name, strlen(documents[i].name));
-                d->size = documents[i].size;
-                d->version = version_of(i);
-                memcpy(d->data, documents[i].data, d->size);
-            }
-        if (disk_error())
-            memcpy(list->error, disk_error(), strlen(disk_error()));
-        return 0;
-    }
     case SYS_SAVE: {
         Doc *d = user_range(p, a[0], sizeof *d, 0);
-        if (!d || app != EDITOR || d->size > MAX_TEXT || d->name[31] ||
-            save(d->name, d->data, d->size))
+        if (!d || app != EDITOR || d->name[127] || d->size > MAX_TEXT)
+            return -1;
+        // Compare version and commit in the same kernel transaction.
+        int id = resolve(0, d->name);
+        if (id >= 0 && (!id || d->ino != (unsigned)id || version_of(id - 1) != d->version))
+            return -1;
+        if (save(d->name, d->data, d->size))
             return -1;
         clients[FILES].requested = 1;
         uart_puts("Saved document ");
@@ -147,12 +135,15 @@ long window_service(proc_t *p, uint64_t *a) {
         uart_putc('\n');
         return 0;
     }
-    case SYS_SHOW:
-        if (app != FILES || (a[0] != ~0UL && a[0] >= SLOTS))
+    case SYS_SHOW: {
+        char path[128];
+        if (app != FILES || !user_string(p, a[0], path, sizeof path))
             return -1;
         show(EDITOR);
-        server_input(EDITOR, -1, a[0], 0);
+        memcpy(clients[EDITOR].events.path, path, strlen(path) + 1);
+        server_input(EDITOR, -1, a[1], 0);
         return 0;
+    }
     case SYS_TASKS: {
         Snapshot *out = user_range(p, a[0], sizeof *out, 1);
         if (!out || app != TASKS || a[1] > 5)

@@ -60,9 +60,6 @@ int strcmp(const char *a, const char *b) {
     }
     return (unsigned char)*a - (unsigned char)*b;
 }
-char *strcpy(char *d, const char *s) {
-    return memcpy(d, s, strlen(s) + 1);
-}
 char *strchr(const char *s, int c) {
     do {
         if (*s == c)

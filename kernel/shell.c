@@ -473,8 +473,8 @@ static void cmd_quantum(const char *arg) {
 
 static void cmd_ls(void) {
 #ifdef __aarch64__
-    for (int i = 0; i < SLOTS; i++) {
-        if (!documents[i].name) continue;
+    for (int i = 0; i < INODES; i++) {
+        if (!documents[i].name||resolve(0,documents[i].name)!=i+1) continue;
         out_puts("[d] ");
         out_puts(documents[i].name);
         out_putc('\n');
@@ -643,6 +643,15 @@ void shell_exec_command(char *line) {
     }
 
 #ifdef __aarch64__
+    if (str_eq(line,"mkdir")||str_eq(line,"mv")||str_eq(line,"rm")||
+        str_eq(line,"chmod")||str_eq(line,"stat")||(str_eq(line,"ls")&&*arg)){
+        char args[120];
+        unsigned n=strlen(line),m=strlen(arg);
+        if(!m||n+m+2>sizeof args){out_puts("Expected path\n");return;}
+        memcpy(args,line,n);args[n]=' ';memcpy(args+n+1,arg,m+1);
+        if(!run_program("fs",args))out_puts("Cannot start fs\n");
+        return;
+    }
     if (str_eq(line, "bench")) {
         char *workload;
         split_arg(arg, &workload);

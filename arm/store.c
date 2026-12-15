@@ -218,6 +218,7 @@ int describe(int id, FileInfo *out) {
         return 0;
     }
     Record *r = &live[id - 1];
+    out->version = r->seq;
     out->size = r->size;
     out->mode = r->mode;
     out->mtime = r->mtime;

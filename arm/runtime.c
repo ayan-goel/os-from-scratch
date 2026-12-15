@@ -42,3 +42,6 @@ void *memcpy(void *dst, const void *src, uint64_t n) {
         ((uint8_t *)dst)[i] = ((const uint8_t *)src)[i];
     return dst;
 }
+char *strcpy(char *d, const char *s) {
+    return memcpy(d, s, strlen(s) + 1);
+}

@@ -72,7 +72,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := libtest cksum fstest
+TOOLS := libtest cksum fstest fs
 PROGRAMS := $(USER_PROGS) zero abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
@@ -87,10 +87,10 @@ $(patsubst %,build/bin/%.elf,$(CLIENTS)): build/bin/%.elf: build/apps/%.o $(GUI_
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $(filter %.o,$^)
 build/apps/%.o: apps/%.c
 	@mkdir -p $(@D)
-	$(ACC) -DCLIENT -c $< -o $@
+	$(ACC) -DCLIENT -Ilibc/include -c $< -o $@
 build/apps/raster.o build/apps/widget.o: build/apps/%.o: arm/%.c
 	@mkdir -p $(@D)
-	$(ACC) -DCLIENT -c $< -o $@
+	$(ACC) -DCLIENT -Ilibc/include -c $< -o $@
 build/apps/font.o: apps/font.S arm/font.raw
 	@mkdir -p $(@D)
 	$(ACC) -c $< -o $@

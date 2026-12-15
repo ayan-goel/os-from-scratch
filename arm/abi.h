@@ -5,7 +5,6 @@ enum {
     SYS_FRAME,
     SYS_OUTPUT,
     SYS_COMMAND,
-    SYS_DOCS,
     SYS_SAVE,
     SYS_SHOW,
     SYS_TASKS,
@@ -19,6 +18,7 @@ typedef struct {
 typedef struct {
     int count, focused;
     uint64_t now;
+    char path[128];
     Action queue[64];
 } Messages;
 typedef struct {
@@ -35,14 +35,10 @@ static inline long invoke(long n, long a, long b, long c) {
     return x0;
 }
 typedef struct {
-    char name[32];
-    unsigned size, version;
+    char name[128];
+    unsigned size, version, ino;
     char data[2000];
 } Doc;
-typedef struct {
-    Doc entries[8];
-    char error[64];
-} DocList;
 typedef struct {
     int pid, state;
     unsigned cpu_ticks, burst_count;
@@ -99,5 +95,5 @@ enum {
 typedef struct {
     char name[PATH_LIMIT];
     uint64_t size, mtime;
-    unsigned mode, ino;
+    unsigned mode, ino, version;
 } FileInfo;
