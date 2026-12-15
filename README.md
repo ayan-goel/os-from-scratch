@@ -1,5 +1,9 @@
 # Summit
 
+[**Launch the live desktop**](https://rawcdn.githack.com/ayan-goel/os-from-scratch/428876b1a18f35ec6ceb382ca22076e982866c07/index.html) in Chrome.
+If the host shows its external content notice, select **Open the page**.
+The public demo uses a shared CDN origin. Keep personal data out of it.
+
 Summit is an ARM64 operating system built from scratch in C and assembly.
 Write and compile C in the guest, edit your program, reboot and run it
 again. Fetch a web page and check its CRC. Launch Freedoom from the taskbar and switch schedulers in Tasks. Each window belongs to a separate user process.

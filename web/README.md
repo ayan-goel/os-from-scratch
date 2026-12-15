@@ -15,6 +15,14 @@ are in the top bar. Select Serial console to see the real PL011 log.
 
 ## Deployment
 
+[The deployed demo](https://rawcdn.githack.com/ayan-goel/os-from-scratch/428876b1a18f35ec6ceb382ca22076e982866c07/index.html) uses the verified public game asset and
+the static files on the `gh-pages` branch through a third-party CDN.
+The CDN may show a confirmation screen. Use only disposable notes on
+that shared origin. The hosted build splits the compressed Freedoom
+volume into three parts to fit the upload limit. The ordinary local
+build serves one file containing the same bytes.
+
+
 Upload the **contents** of `build/site/` to a dedicated HTTPS origin or
 subdirectory. Keep the JS files together and serve JavaScript as a module
 with MIME type `text/javascript` or `application/javascript`. The .gz files
