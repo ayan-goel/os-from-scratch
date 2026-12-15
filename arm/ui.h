@@ -28,3 +28,7 @@ void draw_files(int x, int y);
 void draw_editor(int x, int y);
 void doc_click(int app, int x, int y);
 void edit_key(int c);
+void draw_tasks(int x, int y);
+void task_click(int x, int y);
+void task_page(int step);
+int visible(int app);

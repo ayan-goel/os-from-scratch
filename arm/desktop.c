@@ -1,13 +1,13 @@
 #include "ui.h"
 #include "virtio.h"
 
-Window windows[APPS] = {{"Terminal", 46, 117, 546, 348, 0x66e4c1},
+Window windows[APPS] = {{"Terminal", 46, 70, 546, 348, 0x66e4c1},
                         {"Files", 604, 165, 356, 377, 0xffc679},
                         {"Editor", 265, 214, 510, 395, 0x9ed9ff},
-                        {"Tasks", 522, 359, 464, 325, 0xb3abff},
+                        {"Tasks", 534, 432, 464, 325, 0xb3abff},
                         {"Snake", 303, 161, 418, 414, 0xaee881}};
 static int order[APPS], count;
-static int mx = 690, my = 530, drag = -1, dx, dy, dirty, online;
+static int mx = 645, my = 339, drag = -1, dx, dy, dirty, online;
 static int focus(void) {
     return count ? order[count - 1] : -1;
 }
@@ -186,6 +186,7 @@ void desktop_init(void) {
         return;
     devices();
     wallpaper();
+    show(TASKS);
     show(TERMINAL);
     desktop();
     uart_puts("Desktop ready\n");
@@ -215,4 +216,10 @@ void desktop_refresh(void) {
     cursor();
     present();
     dirty = 0;
+}
+int visible(int app) {
+    for (int i = 0; i < count; i++)
+        if (order[i] == app)
+            return 1;
+    return 0;
 }

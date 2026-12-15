@@ -1,6 +1,6 @@
 #pragma once
 #include "board.h"
-#define QLEN 32
+#define QLEN 64
 typedef struct {
     uint64_t addr;
     uint32_t len;

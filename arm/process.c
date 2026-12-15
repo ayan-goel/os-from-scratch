@@ -291,6 +291,11 @@ void boot(void) {
     uart_puts("MMU bounds OK\n");
     mount_disk();
     desktop_init();
+    out_puts("Summit   /   ARM64   /   QEMU virt\n\n");
+    out_puts("  ls            List programs and notes\n");
+    out_puts("  run spin 2    Start two CPU workers\n");
+    out_puts("  ps            Check process IDs\n");
+    out_puts("  kill 1        Stop a worker by ID\n\n");
     out_puts("Shell ready. Type help for commands.\n");
     for (;;) {
         if (!current)

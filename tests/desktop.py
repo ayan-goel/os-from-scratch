@@ -87,7 +87,7 @@ def windows(ui):
     ui.expect("STATE")
     settle(ui)
     original = ui.capture("terminal")
-    ui.point(100, 140, True)
+    ui.point(100, 93, True)
     ui.point(250, 240, True)
     ui.point(250, 240, False)
     settle(ui)

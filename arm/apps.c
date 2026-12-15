@@ -3,12 +3,24 @@
 #include "ui.h"
 #include "virtio.h"
 
+static unsigned scroll;
 static void terminal(int x, int y) {
     enum { ROWS = 13, COLS = 64 };
     static char lines[ROWS][COLS + 1];
     int row = 0, col = 0;
     memset(lines, 0, sizeof lines);
-    for (uint64_t i = output_ring.tail; i < output_ring.head; i++) {
+    uint64_t limit = output_ring.head;
+    // Page through logical lines without consuming shared stdout.
+    unsigned skipped = 0;
+    while (limit > output_ring.tail && skipped < scroll) {
+        if (output_ring.buf[--limit % output_ring.cap] == '\n' && limit + 1 < output_ring.head)
+            skipped++;
+    }
+    if (limit == output_ring.tail && scroll) {
+        scroll = 0;
+        limit = output_ring.head;
+    }
+    for (uint64_t i = output_ring.tail; i < limit; i++) {
         char c = output_ring.buf[i % output_ring.cap];
         if (c == '\r')
             continue;
@@ -39,6 +51,8 @@ static void terminal(int x, int y) {
     box(x + 39 + width(s, MONO), y + 277, 7, 15, 0x69e8cb);
 }
 void paint(int app, int x, int y) {
+    if (app == TASKS)
+        draw_tasks(x, y);
     if (app == TERMINAL)
         terminal(x, y);
     if (app == FILES)
@@ -47,20 +61,37 @@ void paint(int app, int x, int y) {
         draw_editor(x, y);
 }
 void click(int app, int x, int y) {
+    if (app == TASKS)
+        task_click(x, y);
     if (app == FILES || app == EDITOR)
         doc_click(app, x, y);
 }
 void type(int app, int c) {
-    if (app == TERMINAL)
-        console_key(c);
+    if (app == TASKS && (c == UP || c == DOWN))
+        task_page(c == UP ? -5 : 5);
+    if (app == TERMINAL) {
+        if (c == UP)
+            scroll++;
+        else if (c == DOWN) {
+            if (scroll)
+                scroll--;
+        } else {
+            scroll = 0;
+            console_key(c);
+        }
+    }
     if (app == EDITOR)
         edit_key(c);
 }
 int update(int focus, uint64_t now) {
     (void)focus;
-    (void)now;
+    static uint64_t refresh;
     static uint64_t head;
     int changed = head != output_ring.head;
     head = output_ring.head;
+    if (visible(TASKS) && now >= refresh) {
+        refresh = now + 250;
+        changed = 1;
+    }
     return changed;
 }
