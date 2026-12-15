@@ -6,4 +6,4 @@ extern inode_t documents[SLOTS];
 void mount_disk(void);
 const char *disk_error(void);
 const char *save(const char *name, const char *text, unsigned length);
-int same(const char *a, const char *b);
+#include "runtime.h"

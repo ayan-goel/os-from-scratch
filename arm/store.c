@@ -41,13 +41,6 @@ static int request(unsigned type, uint64_t sector, Record *record) {
             return 0;
     return status == 0;
 }
-int same(const char *a, const char *b) {
-    while (*a && *a == *b) {
-        a++;
-        b++;
-    }
-    return *a == *b;
-}
 static int valid_name(const char *s) {
     if (!*s)
         return 0;

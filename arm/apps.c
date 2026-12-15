@@ -41,15 +41,20 @@ static void terminal(int x, int y) {
 void paint(int app, int x, int y) {
     if (app == TERMINAL)
         terminal(x, y);
+    if (app == FILES)
+        draw_files(x, y);
+    if (app == EDITOR)
+        draw_editor(x, y);
 }
 void click(int app, int x, int y) {
-    (void)app;
-    (void)x;
-    (void)y;
+    if (app == FILES || app == EDITOR)
+        doc_click(app, x, y);
 }
 void type(int app, int c) {
     if (app == TERMINAL)
         console_key(c);
+    if (app == EDITOR)
+        edit_key(c);
 }
 int update(int focus, uint64_t now) {
     (void)focus;
