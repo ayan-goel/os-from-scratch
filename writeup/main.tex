@@ -213,7 +213,7 @@ Policy & 1 CPU & 2 CPUs & 1 CPU & 2 CPUs & 1 CPU & 2 CPUs\\
 \end{center}
 Both CPUs had an open RUN interval in every two-CPU concurrent trial.
 MLFQ's CPU worker ran on CPU 0 and the I/O worker on CPU 1.
-The pair took 302, 301 and 301 ticks across trials, compared with 310
+The pair took 301, 302 and 301 ticks across trials, compared with 310
 in every single-CPU run. The other policies already finished in 301
 ticks on one CPU.
 
@@ -228,6 +228,6 @@ Each CPU tags trace records with its identity and local tick. The
 parser rejects simultaneous ownership of one PID and cross-checks
 per-core PMU sums. Counts come from the middle trial ordered by events,
 then dispatches and elapsed ticks. Costs use the median of the three
-run means. Event counts varied for three two-CPU \artifact{forker}
+run means. Event counts varied for two two-CPU \artifact{forker}
 policies. All trial data is archived in \artifact{benchmarks/arm64/smp/}.
 \end{document}

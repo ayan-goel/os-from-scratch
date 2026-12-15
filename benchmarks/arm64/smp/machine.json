@@ -32,7 +32,7 @@
   ],
   "cpus": 2,
   "host": "Linux x86_64",
-  "kernel_sha256": "88abd7d009df41e99b44e865728d16d3c5e658729230d28146ceb3c518243773",
+  "kernel_sha256": "9803ec7e603abfbe25dd6e7e5d0dc073c45813ac1a1236bc9f850d2c80a5ee98",
   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
-  "system_sha256": "b9145beaa50da9aae0b9dc10e6abb65a3818643423318f0ab40587ddfef11056"
+  "system_sha256": "c0f569de947c3dce8ee38e56ec8208392e612367b8d0054561b859cc09131519"
 }

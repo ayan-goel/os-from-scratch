@@ -8,7 +8,7 @@ eight jobs and two CPU counts. The files here cover one vCPU. The
 [serial archive](smp/samples.json.gz) are in `smp/`. The [archive](samples.json.gz)
 contains a JSON object with the QEMU command and unedited guest serial output
 through `BENCH END`. Captured on Ubuntu 24.04 x86-64 with QEMU 8.2.2,
-Clang/LLD 18 and the ARM64 kernel at commit `f7e98a9`. The ELF hash
+Clang/LLD 18 and the ARM64 kernel at commit `5c28594`. The ELF hash
 includes debug paths and may differ between checkouts.
 
 - `events` counts every trace record through the last reap, including demotions
