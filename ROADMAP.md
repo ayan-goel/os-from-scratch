@@ -6,7 +6,7 @@ while it runs, and read the note again after quitting QEMU. The guest owns
 the pixels, input, processes and disk. macOS supplies a virtual machine.
 
 ARM64 is the primary kernel, default build and scheduler research target.
-Keep RISC-V as a legacy reference for [the original results](writeup/legacy/README.md).
+Keep RISC-V as a legacy reference for the original experiments.
 Share the policy implementations, trace format, shell commands and workload
 sources so the two targets cannot quietly acquire different algorithms.
 Build ARM objects separately. Target one vCPU and QEMU's fixed virt board
@@ -92,7 +92,7 @@ with runnable work and confirm the game responds to input.
    a Finder-friendly launcher and document Homebrew dependencies, input,
    disk location, recovery and the limits of the guest.
 2. Lead the README with an actual guest screenshot and a short hands-on
-   demo. Keep the research, experiment commands and paper in a deep dive.
+   demo. Keep the research and experiment commands in a deep dive.
 3. Automate headless checks with deadlines, temporary images and teardown.
    Run clean builds and the full suite before pushing the branch for draft
    review. Leave main untouched.
@@ -111,8 +111,7 @@ execution requires an Apple Silicon host and is a separate validation step.
    flipper adaptation metrics alongside dispatches and preemptions.
 3. Repeat the 40-cell matrix three times. Archive serial logs and reject
    truncated traces, mismatched process lifetimes or inconsistent counts.
-4. Generate the tables and figures from those logs and build the
-   [ARM64 paper](writeup/main.pdf). Keep measured results specific to
+4. Generate CSV tables and figures from those logs. Keep measured results specific to
    TCG. A Mac HVF run would be a separate experiment.
 
 Gate — `make benchmark` captures and analyzes 120 boots. `make report`
@@ -186,7 +185,7 @@ owns the final server protocol, failure recovery and isolation tests.
 | 13.1 | Boot secondary CPUs through PSCI with private stacks, exception state, GIC redistributors and timers. | Boot one and multiple cores, verify unique CPU IDs and timer progress on each. |
 | 13.2 | Protect shared kernel and device state. Give each CPU a run queue, assign work to idle cores and prevent double dispatch. | Stress independent CPU workers, fork/wait and shared resources. Check overlapping user execution and per-core counts with every policy. |
 | 13.3 | Extend trace and PMU accounting to distinguish CPUs and simultaneous bursts. | Validate trace lifetimes, no overlapping owners for a PID and consistency of per-core and global totals. |
-| 13.4 | Run five policies by eight workloads on one and multiple cores. Separate emulated measurements from hardware performance. | Retain raw serial evidence, validate every sample, regenerate tables, figures, README and paper, and inspect the rendered PDF. |
+| 13.4 | Run five policies by eight workloads on one and multiple cores. Separate emulated measurements from hardware performance. | Retain raw serial evidence, validate every sample, regenerate CSVs and figures, and compare the published results against the README. |
 
 ## 14. Window server isolation and release
 

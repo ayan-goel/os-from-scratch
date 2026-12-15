@@ -8,7 +8,7 @@ again. Fetch a web page and check its CRC. Launch Freedoom from the taskbar and 
 
 ![Summit running two user processes in Terminal with the V2 policy selected in Tasks](docs/desktop.png)
 
-[Watch the desktop demo](docs/summit.gif) · [Read the roadmap](ROADMAP.md) · [Scheduler paper](writeup/main.pdf)
+[Watch the desktop demo](docs/summit.gif) · [Read the roadmap](ROADMAP.md) · [Benchmark data](benchmarks/arm64/README.md)
 
 ## Boot the desktop in Chrome
 
@@ -205,7 +205,6 @@ manager, desktop clipboard or multi-user security model.
 | `make demo` | Capture a sequence of real QEMU frames into `build/summit.gif` with FFmpeg |
 | `make benchmark` | Run the 40-cell matrix three times each on one and two vCPUs and generate tables and figures |
 | `make report` | Regenerate the analysis from the archived ARM64 serial logs |
-| `make paper` | Build the ARM64 paper from the published tables and figures using pdfLaTeX |
 
 Tests use Python 3.10+, the host POSIX `cksum` and QEMU with PNG support.
 The DNS check needs a working resolver. The HTTP test serves a unique
@@ -226,7 +225,7 @@ dispatches on both configurations. MLFQ also records boosts and demotions.
 ![One-vCPU trace records and dispatches by policy](benchmarks/arm64/matrix.png)
 
 Darker cells show larger counts within each row of each panel.
-[Read the paper](writeup/main.pdf) · [One vCPU](benchmarks/arm64/matrix.csv) · [Two vCPUs](benchmarks/arm64/smp/matrix.csv)
+[One vCPU](benchmarks/arm64/matrix.csv) · [Two vCPUs](benchmarks/arm64/smp/matrix.csv)
 
 | Policy | Events, 1 / 2 CPUs | Dispatches, 1 / 2 | Cycles per call, 1 / 2 | Cycles per successful pick, 1 / 2 |
 | --- | ---: | ---: | ---: | ---: |
@@ -276,7 +275,7 @@ make report                         # replay the checked-in evidence
 ```
 
 The [data guide](benchmarks/arm64/README.md) explains the archive, raw
-logs, validation checks and how to regenerate the paper's inputs.
+logs, validation checks and how to regenerate the CSVs and graphs.
 The original UART kernel remains available through `make riscv` and
-`make qemu-riscv`. See [Original RISC-V results](writeup/legacy/README.md)
-for historical numbers, build dependencies and the old experiment commands.
+`make qemu-riscv`. On Ubuntu install `gcc-riscv64-unknown-elf` and
+`qemu-system-misc`, then run `make test-riscv CROSS=riscv64-unknown-elf`.

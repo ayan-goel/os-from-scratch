@@ -1,4 +1,4 @@
-"""Generate the CSVs, TeX tables and figures from one validated matrix."""
+"""Generate the CSVs and figures from one validated matrix."""
 import argparse
 import csv
 import json
@@ -26,10 +26,6 @@ def csv_file(path, records):
         for record in records:
             writer.writerow({k: round(v, 3) if isinstance(v, float) else v
                              for k, v in record.items()})
-
-
-def table(path, lines):
-    path.write_text("".join(" & ".join(map(str, line)) + r" \\" + "\n" for line in lines))
 
 
 def headline(rows, key):
@@ -111,11 +107,6 @@ def render(source, dest, sample):
                             preempts=sum(r["preempts"] for r in group),
                             adapt=rows["flipper", p]["adapt"]))
     csv_file(dest / "summary.csv", summary)
-    table(dest / "summary.tex",
-          [[label, r["events"], r["dispatches"], r["preempts"], f"{r['all']:.1f}",
-            f"{r['hits']:.1f}", r["adapt"] or "--"] for label, r in zip(LABELS, summary)])
-    table(dest / "counts.tex", [[j.replace("_", r"\_")] + [
-        f"{rows[j,p]['events']} / {rows[j,p]['preempts']}" for p in POLICIES] for j in JOBS])
     for name, plot, data in (("matrix", matrix, rows), ("overhead", costs, summary),
                              ("adaptation", transition, rows)):
         plot(data, dest / f"{name}.png")
@@ -137,7 +128,3 @@ if __name__ == "__main__":
             raise ValueError("different builds or hosts across matrices")
     render(source/SAMPLES,dest,one)
     render(source/"smp"/SAMPLES,dest/"smp",two)
-    table(dest/"paired.tex",[[label]+[sample[0][job,p][key]
-          for job,key in (("concurrent","elapsed_ticks"),("forker","dispatches"),
-                          ("forker","elapsed_ticks")) for sample in (one,two)]
-          for label,p in zip(LABELS,POLICIES)])
