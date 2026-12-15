@@ -1,4 +1,5 @@
 #include "board.h"
+#include "draw.h"
 #include "fs.h"
 #include "io.h"
 #include "proc.h"
@@ -262,6 +263,7 @@ const char *shell_current_input(void) {
 
 static void service(void) {
     static uint64_t sent;
+    desktop();
     int c;
     while ((c = uart_getc()) >= 0)
         console_key(c);
@@ -279,6 +281,7 @@ void boot(void) {
     KASSERT(!translate(images, 0x40080000, 1, 0) && !translate(images, STACK + 4095, 4, 1),
             "user bounds");
     uart_puts("MMU bounds OK\n");
+    desktop_init();
     out_puts("Shell ready. Type help for commands.\n");
     for (;;) {
         if (!current)

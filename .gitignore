@@ -29,3 +29,4 @@ tasks/
 notes/
 
 /build/
+__pycache__/

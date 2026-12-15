@@ -22,7 +22,7 @@ build/os.elf: $(ARM_OBJ) arm/kernel.ld
 build/%.o: %.c
 	@mkdir -p $(@D)
 	$(ACC) -c $< -o $@
-build/arm/boot.o: arm/boot.S
+build/arm/boot.o: arm/boot.S arm/font.raw
 	@mkdir -p $(@D)
 	$(ACC) -c $< -o $@
 build/user/%_bin.o: build/user/%.o build/user/ulib.o arm/user.ld
