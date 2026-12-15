@@ -56,6 +56,8 @@ headless: arm
 
 build/os.elf: $(ARM_OBJ) arm/kernel.ld
 	$(ALD) -T arm/kernel.ld -o $@ $(ARM_OBJ)
+# These arithmetic workloads intentionally wrap their signed accumulators.
+build/user/%.o: ACC += -fwrapv
 build/%.o: %.c
 	@mkdir -p $(@D)
 	$(ACC) -c $< -o $@

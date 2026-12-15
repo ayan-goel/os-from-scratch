@@ -1,3 +1,4 @@
+#include "bench.h"
 #include "board.h"
 #include "draw.h"
 #include "fs.h"
@@ -235,7 +236,21 @@ static void dispatch(void) {
     for (int i = 0; i < 2 && !current; i++) {
         int k = sched_policy_index(active_sched);
         uint64_t start = READ(cntvct_el0);
-        current = active_sched->pick_next();
+        if (measuring) {
+            uint64_t before = sample_cycles();
+            current = active_sched->pick_next();
+            uint64_t cost = sample_cycles() - before;
+            // Keep idle scans separate so sleep-heavy jobs cannot hide
+            // the cost of a pick that actually dispatched a process.
+            pick_count++;
+            pick_cycles += cost;
+            if (current) {
+                hit_count++;
+                hit_cycles += cost;
+            }
+        } else {
+            current = active_sched->pick_next();
+        }
         sched_cycles_total[k] += READ(cntvct_el0) - start;
         sched_decisions_total[k]++;
     }
@@ -336,5 +351,7 @@ void boot(void) {
             current = NULL;
         }
         reap();
+        if (measuring)
+            bench_check();
     }
 }

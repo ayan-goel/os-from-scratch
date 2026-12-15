@@ -22,6 +22,7 @@
 #include "trace.h"
 #ifdef __aarch64__
 #include "board.h"
+#include "bench.h"
 #include "store.h"
 #else
 #include "arch/riscv.h"
@@ -642,6 +643,12 @@ void shell_exec_command(char *line) {
     }
 
 #ifdef __aarch64__
+    if (str_eq(line, "bench")) {
+        char *workload;
+        split_arg(arg, &workload);
+        bench_start(arg, workload);
+        return;
+    }
     if (str_eq(line, "write")) {
         char *body;
         split_arg(arg, &body);
