@@ -34,12 +34,12 @@ function transaction(db, bytes) {
 
 function locate(memory, layout) {
   // QEMU allocates guest RAM at a different address each boot. Match the
-  // loaded kernel entry on a page boundary, then check the taskbar color
-  // to distinguish the active framebuffer from the ELF file in MEMFS.
+  // loaded kernel entry and the display address published by the running
+  // guest to distinguish mapped RAM from the original ELF in MEMFS.
   for (let i=0; i<memory.length; i+=1024) {
     if (memory[i] !== layout.entry[0]) continue;
     const pixel = i + layout.offset/4;
-    if (memory[pixel] === 0x15192f && layout.entry.every((v,k) => memory[i+k] === v))
+    if (memory[i+layout.display/4] === layout.address && layout.entry.every((v,k) => memory[i+k] === v))
       return pixel;
   }
   return 0;
@@ -87,16 +87,21 @@ export async function launch(canvas, status, disk, serial) {
   const ctx = canvas.getContext("2d", {alpha:false});
   const frame = ctx.createImageData(1024,768);
   const dest = new Uint32Array(frame.data.buffer);
-  let offset = 0, last = 0;
+  let offset = 0, last = 0, shown = 0;
   function paint(now) {
     requestAnimationFrame(paint);
     if (now-last < 40 || !offset) return;
     last = now;
     const src = instance.HEAPU32;
+    const seq = offset + (layout.display-layout.offset)/4 + 1;
+    const frameId = Atomics.load(src,seq);
+    if (frameId === shown || (frameId & 1)) return;
     for (let i=0;i<dest.length;i++) {
       const c=src[offset+i];
       dest[i] = 0xff000000 | ((c&255)<<16) | (c&0xff00) | ((c>>16)&255);
     }
+    if (Atomics.load(src,seq) !== frameId) return;
+    shown = frameId;
     ctx.putImageData(frame,0,0);
   }
   let stamp = fs.stat("/notes").mtime.getTime();

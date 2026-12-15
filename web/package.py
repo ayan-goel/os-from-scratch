@@ -85,6 +85,7 @@ filepos,=struct.unpack_from("<Q",elf,phoff+8)
 first,=struct.unpack_from("<Q",elf,phoff+16)
 signature=struct.unpack_from("<8I",elf,filepos+entry-first)
 meta={"entry":signature,"offset":symbols[b"scanout"]-entry,
+      "address":symbols[b"scanout"],"display":symbols[b"display_state"]-entry,
       "input":symbols[b"web_input"]-symbols[b"scanout"]}
 (SITE/"layout.json").write_text(json.dumps(meta))
 pack("kernel.gz",elf)
