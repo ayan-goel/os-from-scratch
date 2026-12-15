@@ -7,5 +7,5 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cross-Origin-Embedder-Policy","require-corp")
         self.send_header("Cache-Control","no-store")
         super().end_headers()
-os.chdir('build/browser')
+os.chdir('build/site')
 ThreadingHTTPServer(("127.0.0.1",8126),Handler).serve_forever()

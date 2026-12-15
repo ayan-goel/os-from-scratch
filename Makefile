@@ -27,3 +27,7 @@ clean: clean-riscv
 include arm/build.mk
 include kernel/riscv.mk
 include game/build.mk
+
+.PHONY: web
+web: arm free-volume
+	python3 web/package.py
