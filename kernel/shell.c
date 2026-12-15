@@ -114,9 +114,13 @@ static void cmd_help(void) {
     out_puts("  kill <pid>        terminate process\n");
     out_puts("  stats             print scheduler statistics\n");
     out_puts("  sched [name]      show/swap scheduler (rr | mlfq | v1 | v2 | bandit)\n");
-    out_puts("  quantum [ms]      show/set timer quantum (stub)\n");
+    out_puts("  quantum [ms]      show/set timer quantum\n");
     out_puts("  trace [n|clear]   dump last n events (default 64), or clear ring\n");
+#ifdef __aarch64__
+    out_puts("  cycles            mean counter ticks per scheduler pick\n");
+#else
     out_puts("  cycles            per-policy mean cycles/decision (Phase 6)\n");
+#endif
     out_puts("  clear             clear the shell output panel\n");
 }
 
@@ -142,6 +146,15 @@ static void cmd_cycles(void) {
      */
     uart_putc('\n');
     for (int i = 0; i < SCHED_POLICY_COUNT; i++) {
+#ifdef __aarch64__
+        /* CNTVCT measures elapsed counter ticks, independent of CPU frequency.
+         * Keep these samples out of the RISC-V cycle parser. */
+        out_puts(sched_policy_name_by_index(i));
+        out_puts(" counter ticks/pick: ");
+        uint64_t picks = sched_decisions_total[i];
+        out_putdec(picks ? sched_cycles_total[i] / picks : 0);
+        out_putc('\n');
+#else
         uart_puts("CYCLES policy=");
         uart_puts(sched_policy_name_by_index(i));
         uart_puts(" decisions=");
@@ -154,9 +167,12 @@ static void cmd_cycles(void) {
                       : 0;
         uart_putdec(mean);
         uart_putc('\n');
+#endif
     }
+#ifndef __aarch64__
     /* TUI ack so the user knows the dump happened. */
     out_puts("cycles: 5 policy rows (see stdout)\n");
+#endif
 }
 
 static void cmd_clear(void) {
@@ -177,7 +193,12 @@ static void cmd_stats(void) {
     out_putdec(ticks);
     out_puts("  decisions=");
     out_putdec(sched_total_decisions);
+#ifdef __aarch64__
+    uint64_t elapsed = millis();
+    uint64_t dps = elapsed ? sched_total_decisions * 1000 / elapsed : 0;
+#else
     uint64_t dps = (ticks > 0) ? (sched_total_decisions * 100 / ticks) : 0;
+#endif
     out_puts("  dec/s=");
     out_putdec(dps);
     out_putc('\n');

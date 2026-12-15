@@ -47,6 +47,14 @@ static proc_t *allocate(void) {
     }
     return NULL;
 }
+static void sync_code(Image *im) {
+    // EL1 writes through a different alias than EL0 fetches. Clean to
+    // the point of unification before invalidating stale instruction lines.
+    unsigned step = 4u << ((READ(ctr_el0) >> 16) & 15);
+    for (unsigned i = 0; i < TEXT_SIZE; i += step)
+        __asm__ volatile("dc cvau, %0" ::"r"(&im->text[i]) : "memory");
+    __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
+}
 static void load(proc_t *p, const void *data, uint64_t size, const char *name) {
     Image *im = image(p);
     memset(im, 0, sizeof *im);
@@ -56,8 +64,7 @@ static void load(proc_t *p, const void *data, uint64_t size, const char *name) {
     for (; i < 15 && name[i]; i++)
         p->name[i] = name[i];
     p->name[i] = 0;
-    // New instructions replace a previous process at the same virtual address.
-    __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
+    sync_code(im);
 }
 proc_t *proc_exec_static(const void *bin, uint64_t size, uint64_t va, const char *name) {
     if (va != USER_TEXT_BASE || size > TEXT_SIZE)
@@ -160,6 +167,7 @@ static void syscall(proc_t *p) {
         if (!child)
             break;
         *image(child) = *im;
+        sync_code(image(child));
         image(child)->regs.x[0] = 0;
         memcpy(child->name, p->name, sizeof p->name);
         child->parent = p;
