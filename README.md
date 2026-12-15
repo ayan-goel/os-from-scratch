@@ -91,11 +91,13 @@ guest refuses writes when neither copy of an occupied slot is valid.
 
 | Command | What it does |
 | --- | --- |
-| `make arm` | Build `build/os.elf` with Clang, LLD and llvm-objcopy |
+| `make` or `make arm` | Build `build/os.elf` with Clang, LLD and llvm-objcopy |
 | `make headless` | Boot a serial-only ARM machine under TCG without a disk |
 | `make test` | Boot disposable VMs, check serial output, inject keyboard and pointer events, inspect framebuffer pixels and test recovery across restarts |
 | `make demo` | Capture a sequence of real QEMU frames into `build/summit.gif` with FFmpeg |
-| `make test-riscv` | Build and boot the original UART dashboard with the RISC-V toolchain |
+| `make benchmark` | Run the 40-cell ARM64 scheduler matrix three times and generate tables and figures |
+| `make report` | Regenerate the analysis from the archived ARM64 serial logs |
+| `make paper` | Build the ARM64 paper from the published tables and figures using pdfLaTeX |
 
 Tests use Python 3's standard library and QEMU with PNG support. Screenshots
 land in `build/`. [The demo script](tests/demo.py) saves a note, restarts
@@ -104,49 +106,66 @@ apart for readability. Tests and the demo use temporary disks.
 
 ## Scheduler deep dive
 
-The desktop shares [the five policy implementations](kernel/sched.c),
-[trace ring](kernel/trace.c), [shell commands](kernel/shell.c) and
-workloads with the original RISC-V experiment. Switch policies while the
-same processes run, either from Tasks or with `sched <name>`.
+**V2 produced fewer trace records than MLFQ on five workloads, tied on
+`mixed`, and lost on `flipper` and `wolf`.** The ARM64 result changes
+the conclusion of the original experiment. Across all eight jobs V2
+logged 685 events to MLFQ's 693, yet dispatched user processes 241 times
+to MLFQ's 231. MLFQ recorded 20 demotions and eight boosts. Removing
+those policy-specific records gives 665 events for MLFQ.
 
-| Policy | Decision |
-| --- | --- |
-| `rr` | Sweep runnable slots in order |
-| `mlfq` | Use four levels with 1, 2, 4 and 8 tick allotments and periodic boosts |
-| `v1` | Prefer short predicted bursts using an exponential moving average |
-| `v2` | Classify recent bursts as interactive, I/O-bound, CPU-bound or batch |
-| `bandit` | Score eight features with a linear model and an exploration bonus |
+![Five policies across eight workloads, with trace records and dispatches shown separately](benchmarks/arm64/matrix.png)
 
-The [paper](writeup/main.pdf) reports the original **RISC-V** measurements.
-The windowed V2 classifier beat MLFQ on the workload matrix and matched
-its three-burst adaptation on `flipper`. Exploration cost hurt the bandit
-on CPU-heavy workloads. ARM's `cycles` command reports elapsed architectural
-counter ticks per pick. Use RISC-V for the original `rdcycle` measurements.
+Darker cells show larger counts within each row of each panel.
+[Read the paper](writeup/main.pdf) · [See all 40 results](benchmarks/arm64/matrix.csv) · [Inspect the 120 trials](benchmarks/arm64/trials.csv)
 
-### Run the reference kernel
+| Policy | Trace records | Dispatches | Preemptions | Cycles per call | Cycles per successful pick | Flipper adaptation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round-robin | 884 | 342 | 142 | 423.9 | 32.6 | Never |
+| MLFQ | 693 | 231 | 28 | 2,363.8 | 1,063.7 | 3 bursts |
+| V1 burst predictor | 893 | 345 | 142 | 801.0 | 812.1 | Never |
+| V2 classifier | 685 | 241 | 38 | 2,514.2 | 1,598.6 | 3 bursts |
+| Contextual bandit | 884 | 342 | 142 | 797.3 | 517.0 | Never |
+
+Counts sum the eight workloads once. Costs give each workload equal
+weight, using the median of three per-run means. A call includes any
+`pick_next` lookup, even when the scheduler finds no work. A successful
+pick returns a process. The kernel [samples the emulated PMU](arm/bench.h)
+around that call. The interactive `cycles` command still uses generic
+counter ticks so it works without a PMU.
+
+On [flipper](user/flipper.c), ten sleeps precede a long compute phase.
+After the first CPU preemption, MLFQ handed out bursts of 2, 4 and 8
+ticks. V2 gave 1, 1 and 5. Both reached the five-tick threshold on
+the third measured burst. MLFQ's longer slices meant 46 total records
+against V2's 49. On `wolf` the counts were 317 and 319.
+
+On `concurrent`, V2 finished both workers in 301 ticks and MLFQ took
+310. The I/O worker waited four and five ticks after its first two
+wakeups under MLFQ. Both wakeups aligned with preemptions under V2.
+Try the [same five schedulers](kernel/sched.c) from Tasks or with
+`sched rr`, `sched mlfq`, `sched v1`, `sched v2` and `sched bandit`.
+
+### Reproduce the ARM64 results
+
+The published runs used **Linux x86-64, QEMU 8.2.2 TCG, one Cortex-A72
+vCPU, Clang/LLD 18 and a 10 ms timer tick**. Each trial boots Summit
+without the GUI, runs to the last process exit and dumps the trace.
+QEMU's instruction-count clock advances one virtual nanosecond per
+instruction. These are emulated PMU cycles. HVF on a Mac uses a different
+timing model and may not expose a PMU. The measurements do not predict
+Apple Silicon performance.
+
+With Python 3.10+ and matplotlib installed, run the following from the repo root.
 
 ```sh
-brew install riscv64-elf-gcc riscv64-elf-binutils qemu
-make qemu
+make benchmark                      # three fresh boots per cell
+python3 tools/compare_policies.py   # detailed counts and costs
+python3 tools/adaptation.py         # flipper burst sequences
+make report                         # replay the checked-in evidence
 ```
 
-The original `make` target still builds `kernel.elf`. Exit its ANSI
-dashboard with Ctrl-A then X. On Ubuntu use `gcc-riscv64-unknown-elf`
-and `qemu-system-misc` with `make test-riscv CROSS=riscv64-unknown-elf`.
-
-The matrix covers `cpu_bound`, `io_bound`, `mixed`, `bursty`, `forker`,
-concurrent CPU and I/O workers, `flipper` (sleep to compute) and `wolf`
-(yields followed by compute). The 16,384-entry trace ring captures
-scheduling events. The harness needs Bash, Perl, Python and matplotlib.
-
-```sh
-make
-bash tools/run_experiments.sh 6
-python3 tools/compare_policies.py --phase 6
-python3 tools/adaptation.py
-```
-
-Logs and derived data go to `results/`. Phase numbers select output
-directories and workloads. To compare historical kernels, use builds
-from the corresponding revisions. Running phases 6 and 7 on one
-checkout measures the same implementation twice.
+The [data guide](benchmarks/arm64/README.md) explains the archive, raw
+logs, validation checks and how to regenerate the paper's inputs.
+The original UART kernel remains available through `make riscv` and
+`make qemu-riscv`. See [Original RISC-V results](writeup/legacy/README.md)
+for historical numbers, build dependencies and the old experiment commands.

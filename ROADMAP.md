@@ -1,11 +1,12 @@
-# From UART to a desktop on Apple Silicon
+# Summit on ARM64
 
 The first five minutes should tell the story. Boot from a checkout with
 `make run`, open a window, save a note, run a workload, switch policies
 while it runs, and read the note again after quitting QEMU. The guest owns
 the pixels, input, processes and disk. macOS supplies a virtual machine.
 
-Keep the RISC-V target as the reference for the published scheduler runs.
+ARM64 is the primary kernel, default build and scheduler research target.
+Keep RISC-V as a legacy reference for [the original results](writeup/legacy/README.md).
 Share the policy implementations, trace format, shell commands and workload
 sources so the two targets cannot quietly acquire different algorithms.
 Build ARM objects separately. Target one vCPU and QEMU's fixed virt board
@@ -99,3 +100,21 @@ with runnable work and confirm the game responds to input.
 Gate — repeat the demo under TCG from clean build products, inspect the
 release captures, and verify the macOS command line. Actual HVF/Cocoa
 execution requires an Apple Silicon host and is a separate validation step.
+
+## 7. Benchmark the ARM64 kernel
+
+1. Run each of five policies on eight workloads with a fresh boot per
+   sample. Start both concurrent workers in one tick. Stop at the last
+   reap so host timing and post-run idle scans stay out of the sample.
+2. Capture PMCCNTR around each picker call under Linux QEMU TCG. Separate
+   successful picks from all calls. Retain the original trace-count and
+   flipper adaptation metrics alongside dispatches and preemptions.
+3. Repeat the 40-cell matrix three times. Archive serial logs and reject
+   truncated traces, mismatched process lifetimes or inconsistent counts.
+4. Generate the tables and figures from those logs and build the
+   [ARM64 paper](writeup/main.pdf). Keep measured results specific to
+   TCG. A Mac HVF run would be a separate experiment.
+
+Gate — `make benchmark` captures and analyzes 120 boots. `make report`
+replays the [published evidence](benchmarks/arm64/README.md).
+`make test` checks the archive and a fresh ARM64 PMU run.
