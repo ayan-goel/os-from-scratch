@@ -20,6 +20,7 @@
  * Passed to proc_spawn_fn in kmain.
  */
 void shell_thread(void);
+void shell_exec_command(char *line);
 
 /*
  * shell_rx_push — called from the timer interrupt handler every tick

@@ -20,8 +20,12 @@
 #include "proc.h"
 #include "sched.h"
 #include "trace.h"
+#ifdef __aarch64__
+#include "board.h"
+#else
 #include "arch/riscv.h"
 #include "dev/clint.h"
+#endif
 #include "dev/uart.h"
 #include "defs.h"
 
@@ -29,6 +33,7 @@ extern volatile uint64_t ticks;   /* from trap.c */
 
 /* ── RX ring buffer ──────────────────────────────────────────────── */
 
+#ifndef __aarch64__
 #define RX_RING_SIZE 256
 static uint8_t rx_buf[RX_RING_SIZE];
 static ring_t  rx_ring;
@@ -50,6 +55,8 @@ const char *shell_current_input(void) {
     return input_buf;
 }
 
+#endif
+
 /* ── String helpers ──────────────────────────────────────────────── */
 
 static int str_eq(const char *a, const char *b) {
@@ -62,6 +69,7 @@ static int katoi(const char *s) {
     int val = 0;
     while (*s) {
         if (*s < '0' || *s > '9') return -1;
+        if (val > (2147483647 - (*s - '0')) / 10) return -1;
         val = val * 10 + (*s - '0');
         s++;
     }
@@ -157,7 +165,9 @@ static void cmd_stats(void) {
      * over the whole run (ticks = 10 ms each → decisions * 100 / ticks).
      * Fine-grained rates come from parse_trace.py on a trace dump.
      */
-    out_puts("sched: round-robin  quantum=");
+    out_puts("sched: ");
+    out_puts(active_sched->name);
+    out_puts("  quantum=");
     out_putdec(timer_interval / 10000);
     out_puts("ms  ticks=");
     out_putdec(ticks);
@@ -282,10 +292,14 @@ static void cmd_sched(const char *arg) {
         return;
     }
 
+#ifndef __aarch64__
     CSR_CLEAR(mstatus, MSTATUS_MIE);
+#endif
     active_sched = p;
     p->on_activate();
+#ifndef __aarch64__
     CSR_SET(mstatus, MSTATUS_MIE);
+#endif
 
     out_puts("sched: switched to ");
     out_puts(p->name);
@@ -561,11 +575,16 @@ static void cmd_kill(const char *arg) {
         out_puts("kill: no such pid\n");
         return;
     }
+#ifndef __aarch64__
     if (target == current) {
         out_puts("kill: cannot kill shell\n");
         return;
     }
 
+#else
+    target->exit_status = -1;
+    trace_emit(EV_EXIT, pid);
+#endif
     target->state = ZOMBIE;
 
     out_puts("killed pid ");
@@ -575,7 +594,7 @@ static void cmd_kill(const char *arg) {
 
 /* ── Command dispatch ────────────────────────────────────────────── */
 
-static void shell_exec_command(char *line) {
+void shell_exec_command(char *line) {
     while (*line == ' ') line++;
 
     if (*line == '\0')
@@ -608,6 +627,7 @@ static void shell_exec_command(char *line) {
 
 /* ── Line editor ─────────────────────────────────────────────────── */
 
+#ifndef __aarch64__
 static uint64_t shell_readline(void) {
     input_len = 0;
     input_buf[0] = '\0';
@@ -659,3 +679,5 @@ void shell_thread(void) {
         shell_exec_command(input_buf);
     }
 }
+
+#endif

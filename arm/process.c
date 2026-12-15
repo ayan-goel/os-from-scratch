@@ -1,0 +1,315 @@
+#include "board.h"
+#include "fs.h"
+#include "io.h"
+#include "proc.h"
+#include "sched.h"
+#include "shell.h"
+#include "syscall.h"
+#include "trace.h"
+
+#define TEXT_SIZE 16384
+#define STACK 0x80008000UL
+typedef struct {
+    uint64_t x[31], sp, pc, flags;
+} Frame;
+_Static_assert(sizeof(Frame) == 272, "boot.S return layout");
+extern int enter(Frame *);
+typedef struct {
+    uint8_t text[TEXT_SIZE], stack[4096];
+    Frame regs;
+    int waiting;
+} __attribute__((aligned(4096))) Image;
+static Image images[NPROC];
+proc_t proc_table[NPROC], *current;
+uint64_t sched_total_decisions;
+static Image *image(proc_t *p) {
+    return &images[p - proc_table];
+}
+
+proc_t *proc_find_by_pid(int pid) {
+    for (proc_t *p = proc_table; p < proc_table + NPROC; p++)
+        if (p->state && p->pid == pid)
+            return p;
+    return NULL;
+}
+
+static proc_t *allocate(void) {
+    static int next = 1;
+    for (proc_t *p = proc_table; p < proc_table + NPROC; p++) {
+        if (p->state)
+            continue;
+        *p = (proc_t){.state = EMBRYO, .pid = next++, .start_tick = ticks};
+        active_sched->on_proc_init(p);
+        trace_emit(EV_SPAWN, p->pid);
+        return p;
+    }
+    return NULL;
+}
+static void load(proc_t *p, const void *data, uint64_t size, const char *name) {
+    Image *im = image(p);
+    memset(im, 0, sizeof *im);
+    memcpy(im->text, data, size);
+    im->regs = (Frame){.sp = STACK + 4096, .pc = USER_TEXT_BASE};
+    int i = 0;
+    for (; i < 15 && name[i]; i++)
+        p->name[i] = name[i];
+    p->name[i] = 0;
+    // New instructions replace a previous process at the same virtual address.
+    __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
+}
+proc_t *proc_exec_static(const void *bin, uint64_t size, uint64_t va, const char *name) {
+    if (va != USER_TEXT_BASE || size > TEXT_SIZE)
+        return NULL;
+    proc_t *p = allocate();
+    if (p) {
+        load(p, bin, size, name);
+        p->state = RUNNABLE;
+    }
+    return p;
+}
+
+// Validate the entire span against a single mapping before using its EL1
+// alias. Subtraction avoids accepting a length that wraps around the VA.
+static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
+    if (addr >= STACK && addr < STACK + 4096 && len <= STACK + 4096 - addr)
+        return im->stack + (addr - STACK);
+    if (!write && addr >= USER_TEXT_BASE && addr < USER_TEXT_BASE + TEXT_SIZE &&
+        len <= USER_TEXT_BASE + TEXT_SIZE - addr)
+        return im->text + (addr - USER_TEXT_BASE);
+    return NULL;
+}
+
+static void wait_child(proc_t *p) {
+    Image *im = image(p);
+    uint64_t addr = im->regs.x[0];
+    void *dest = translate(im, addr, 4, 1);
+    if (addr && !dest) {
+        im->regs.x[0] = -1;
+        return;
+    }
+    int children = 0;
+    for (int i = 0; i < NPROC; i++) {
+        proc_t *child = proc_table + i;
+        if (!child->state || child->parent != p)
+            continue;
+        children++;
+        if (child->state != ZOMBIE)
+            continue;
+        if (dest)
+            memcpy(dest, &child->exit_status, 4);
+        im->regs.x[0] = child->pid;
+        child->state = UNUSED;
+        return;
+    }
+    if (!children) {
+        im->regs.x[0] = -1;
+        return;
+    }
+    // Leave the status pointer in x0 until an exit completes this wait.
+    im->waiting = 1;
+    p->state = SLEEPING;
+    trace_emit(EV_SLEEP, p->pid);
+}
+static void reap(void) {
+    for (int i = 0; i < NPROC; i++) {
+        proc_t *p = proc_table + i;
+        if (p->state != ZOMBIE)
+            continue;
+        for (int j = 0; j < NPROC; j++)
+            if (proc_table[j].parent == p)
+                proc_table[j].parent = NULL;
+        proc_t *parent = p->parent;
+        if (!parent) {
+            p->state = UNUSED;
+            continue;
+        }
+        if (image(parent)->waiting) {
+            image(parent)->waiting = 0;
+            parent->state = RUNNABLE;
+            trace_emit(EV_WAKE, parent->pid);
+            wait_child(parent);
+        }
+    }
+}
+
+static void syscall(proc_t *p) {
+    Image *im = image(p);
+    uint64_t *x = im->regs.x;
+    switch (x[8]) {
+    case SYS_EXIT:
+        p->exit_status = x[0];
+        p->state = ZOMBIE;
+        trace_emit(EV_EXIT, p->pid);
+        return;
+    case SYS_GETPID:
+        x[0] = p->pid;
+        return;
+    case SYS_WRITE: {
+        const char *s = translate(im, x[1], x[2], 0);
+        if (x[0] != 1 || !s)
+            break;
+        for (uint64_t i = 0; i < x[2]; i++)
+            out_putc(s[i]);
+        x[0] = x[2];
+        return;
+    }
+    case SYS_FORK: {
+        proc_t *child = allocate();
+        if (!child)
+            break;
+        *image(child) = *im;
+        image(child)->regs.x[0] = 0;
+        memcpy(child->name, p->name, sizeof p->name);
+        child->parent = p;
+        child->state = RUNNABLE;
+        x[0] = child->pid;
+        return;
+    }
+    case SYS_EXEC: {
+        char name[16];
+        for (unsigned i = 0; i < sizeof name; i++) {
+            char *c = translate(im, x[0] + i, 1, 0);
+            if (!c)
+                break;
+            if ((name[i] = *c))
+                continue;
+            const inode_t *bin = fs_lookup(name);
+            if (!bin || bin->type != FT_BINARY || bin->size > TEXT_SIZE)
+                break;
+            load(p, bin->data, bin->size, name);
+            return;
+        }
+        break;
+    }
+    case SYS_WAIT:
+        wait_child(p);
+        return;
+    case SYS_YIELD:
+        p->voluntary_yields++;
+        p->state = RUNNABLE;
+        trace_emit(EV_YIELD, p->pid);
+        x[0] = 0;
+        return;
+    case SYS_SLEEP:
+        p->sleep_calls++;
+        p->wake_tick = ticks + x[0];
+        p->state = SLEEPING;
+        trace_emit(EV_SLEEP, p->pid);
+        x[0] = 0;
+        return;
+    }
+    x[0] = -1;
+}
+
+static void on_tick(void) {
+    active_sched->on_periodic();
+    for (int i = 0; i < NPROC; i++) {
+        proc_t *p = &proc_table[i];
+        if (p->state == SLEEPING && !image(p)->waiting && ticks >= p->wake_tick) {
+            p->state = RUNNABLE;
+            trace_emit(EV_WAKE, p->pid);
+        }
+    }
+    if (current && current->state == RUNNING) {
+        current->cpu_ticks++;
+        if (active_sched->should_preempt(current)) {
+            current->involuntary_preempts++;
+            current->state = RUNNABLE;
+            trace_emit(EV_PREEMPT, current->pid);
+        }
+    }
+}
+
+static void dispatch(void) {
+    // A NULL pick can also mean end of sweep. Retry once before idling.
+    for (int i = 0; i < 2 && !current; i++) {
+        int k = sched_policy_index(active_sched);
+        uint64_t start = READ(cntvct_el0);
+        current = active_sched->pick_next();
+        sched_cycles_total[k] += READ(cntvct_el0) - start;
+        sched_decisions_total[k]++;
+    }
+    if (!current)
+        return;
+    sched_total_decisions++;
+    current->state = RUNNING;
+    current->burst_start_tick = ticks;
+    if (!current->first_run_tick)
+        current->first_run_tick = ticks;
+    trace_emit(EV_RUN, current->pid);
+    Image *im = image(current);
+    map_user(im->text, im->stack);
+}
+static char line[80];
+void console_key(int c) {
+    static unsigned n;
+    if (c == 13 || c == 10) {
+        out_puts("$ ");
+        out_puts(line);
+        out_putc('\n');
+        shell_exec_command(line);
+        n = 0;
+    } else if (c == 8 || c == 127) {
+        if (n)
+            n--;
+    } else if (c >= 32 && c < 127 && n < sizeof(line) - 1)
+        line[n++] = c;
+    line[n] = 0;
+}
+const char *shell_current_input(void) {
+    return line;
+}
+
+static void service(void) {
+    static uint64_t sent;
+    int c;
+    while ((c = uart_getc()) >= 0)
+        console_key(c);
+    if (sent > output_ring.head || sent < output_ring.tail)
+        sent = output_ring.tail;
+    while (sent < output_ring.head)
+        uart_putc(output_ring.buf[sent++ % output_ring.cap]);
+}
+
+void boot(void) {
+    uart_puts("ARM64 EL1 online\n");
+    board_init();
+    io_init();
+    fs_init();
+    KASSERT(!translate(images, 0x40080000, 1, 0) && !translate(images, STACK + 4095, 4, 1),
+            "user bounds");
+    uart_puts("MMU bounds OK\n");
+    out_puts("Shell ready. Type help for commands.\n");
+    for (;;) {
+        if (!current)
+            dispatch();
+        if (current) {
+            if (!enter(&image(current)->regs)) {
+                if ((READ(esr_el1) >> 26) == 0x15)
+                    syscall(current);
+                else {
+                    uart_puts("EL0 fault ");
+                    uart_puthex64(READ(esr_el1));
+                    uart_puthex64(READ(elr_el1));
+                    current->exit_status = -1;
+                    current->state = ZOMBIE;
+                    trace_emit(EV_EXIT, current->pid);
+                }
+            }
+        } else
+            __asm__ volatile("wfi");
+        // IRQs are masked in EL1. WFI wakes on a pending PPI even while masked.
+        if (timer_irq()) {
+            on_tick();
+            service();
+        }
+        if (current && current->state != RUNNING) {
+            current->last_burst = ticks - current->burst_start_tick;
+            current->burst_sum += current->last_burst;
+            current->burst_count++;
+            active_sched->on_burst_end(current);
+            current = NULL;
+        }
+        reap();
+    }
+}

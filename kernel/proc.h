@@ -48,7 +48,11 @@ typedef struct {
 
 #define NPROC              64
 #define KSTACK_SIZE        4096              /* 4 KB kernel stack per process */
-#define USER_TEXT_BASE     0x40000000UL      /* user program text VA */
+#ifdef __aarch64__
+#define USER_TEXT_BASE 0x80000000UL
+#else
+#define USER_TEXT_BASE 0x40000000UL
+#endif
 #define USER_STACK_OFFSET  0x00100000UL      /* user stack: 1 MB above text */
 
 typedef struct proc {

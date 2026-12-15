@@ -11,6 +11,18 @@
 
 /* ── Raw syscall helpers ─────────────────────────────────────────────────── */
 
+#ifdef __aarch64__
+static long syscall3(long n, long a, long b, long c) {
+    register long x0 __asm__("x0") = a;
+    register long x1 __asm__("x1") = b;
+    register long x2 __asm__("x2") = c;
+    register long x8 __asm__("x8") = n;
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory");
+    return x0;
+}
+static long syscall0(long n) { return syscall3(n, 0, 0, 0); }
+static long syscall1(long n, long a) { return syscall3(n, a, 0, 0); }
+#else
 static long syscall0(long num) {
     register long _num __asm__("a7") = num;
     register long _a0  __asm__("a0");
@@ -42,6 +54,8 @@ static long syscall3(long num, long a0, long a1, long a2) {
                      : "memory");
     return _a0;
 }
+
+#endif
 
 /* ── Wrappers ────────────────────────────────────────────────────────────── */
 

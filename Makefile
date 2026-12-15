@@ -141,3 +141,5 @@ clean:
 # the "file not found" error on a clean build (before any .d exists).
 -include $(DEPS)
 -include $(USER_DEPS)
+
+include arm/build.mk

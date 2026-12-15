@@ -1,0 +1,59 @@
+"""Exercise the actual virt machine. No host mocks or compiler libraries."""
+import os
+import select
+import subprocess
+import time
+from contextlib import contextmanager
+
+
+@contextmanager
+def machine(*extra):
+    args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-nic", "none",
+            "-cpu", "cortex-a72", "-accel", "tcg", "-m", "256M", "-display", "none",
+            "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf", *extra]
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as vm:
+        data = b""
+
+        def expect(pattern, command=None):
+            nonlocal data
+            if command:
+                vm.stdin.write((command + "\n").encode())
+                vm.stdin.flush()
+            deadline = time.monotonic() + 10
+            while pattern.encode() not in data:
+                remaining = deadline - time.monotonic()
+                assert remaining > 0 and select.select([vm.stdout], [], [], remaining)[0], (pattern, data)
+                chunk = os.read(vm.stdout.fileno(), 8192)
+                assert chunk, data
+                data += chunk
+                assert b"PANIC" not in data and b"EL0 fault" not in data, data
+            output, data = data.split(pattern.encode(), 1)
+            return output
+
+        try:
+            expect("MMU bounds OK")
+            expect("Shell ready.")
+            yield expect
+        finally:
+            vm.terminate()
+            try:
+                vm.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                vm.kill()
+
+
+if __name__ == "__main__":
+    with machine() as run:
+        log = run("init: all children done", "run init")
+        assert log.count(b"init: reaped") == 3 and b"hello from pid" in log
+        run("spawned pid 5", "run spin 2")
+        for policy in ("mlfq", "v1", "v2", "bandit", "rr"):
+            name = "round-robin" if policy == "rr" else policy
+            run("sched: switched to " + name, "sched " + policy)
+            run("trace: cleared", "trace clear")
+            run("ev=PREEMPT", "trace 32")
+        run("quantum: set to 2 ms", "quantum 2")
+        run("killed pid 5", "kill 5")
+        run("killed pid 6", "kill 6")
+        run("kill: no such pid", "kill 6")
+    print("PASS EL0, fork/exec/wait, preemption under five schedulers, trace and shell")

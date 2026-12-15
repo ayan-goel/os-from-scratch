@@ -49,6 +49,7 @@ void out_puthex64(uint64_t v) {
 
 /* ── Kernel-thread helpers ───────────────────────────────────────── */
 
+#ifndef __aarch64__
 void kernel_yield(void) {
     current->voluntary_yields++;
     current->state = RUNNABLE;
@@ -61,3 +62,5 @@ void kernel_sleep(uint64_t ticks_to_sleep) {
     current->state = SLEEPING;
     sched();
 }
+
+#endif
