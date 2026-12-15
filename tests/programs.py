@@ -10,4 +10,5 @@ with TemporaryDirectory() as tmp:
         run("PASS process ABI", "run abitest")
         run("PASS file descriptions","run fdtest")
         run("PASS pipe EOF and backpressure","run pipetest")
+        run("PASS anonymous mappings and break","run maptest")
 print("PASS guest programs")

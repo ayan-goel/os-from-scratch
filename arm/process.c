@@ -26,6 +26,7 @@ typedef struct {
     Layout layout;
     Frame regs;
     int waiting;
+    uint64_t brk;
 } __attribute__((aligned(4096))) Image;
 static Image images[NPROC];
 proc_t proc_table[NPROC], *current;
@@ -64,6 +65,7 @@ static void sync_code(Image *im) {
 static void load(proc_t *p, const void *data, const Layout *l, const char *name) {
     Image *im = image(p);
     im->layout = *l;
+    im->brk = USER_TEXT_BASE + l->end;
     im->waiting = 0;
     for (int i = 0; i < 512; i++)
         if (l->perm[i])
@@ -155,6 +157,59 @@ static void reap(void) {
     }
 }
 
+// Keep the program break below page 384. The upper arena belongs to
+// anonymous mappings, with a separate unmapped guard under the stack.
+static long resize(Image *im, uint64_t *a) {
+    enum { ARENA = 384, LIMIT = STACK_PAGE - 1 };
+    uint64_t addr = a[0], bytes = a[1];
+    unsigned lo, hi;
+    int release = 0;
+    if (a[8] == SYS_BRK) {
+        if (!addr)
+            return im->brk;
+        if (addr < USER_TEXT_BASE + im->layout.end || addr > USER_TEXT_BASE + ARENA * PAGE)
+            return -1;
+        lo = (im->brk - USER_TEXT_BASE + PAGE - 1) / PAGE;
+        hi = (addr - USER_TEXT_BASE + PAGE - 1) / PAGE;
+        if (hi < lo) {
+            unsigned tmp = lo;
+            lo = hi;
+            hi = tmp;
+            release = 1;
+        }
+        im->brk = addr;
+    } else {
+        if (!bytes || bytes > (LIMIT - ARENA) * PAGE || addr % PAGE)
+            return -1;
+        unsigned n = (bytes + PAGE - 1) / PAGE;
+        release = a[8] == SYS_MUNMAP;
+        if (release && !addr)
+            return -1;
+        if (addr && (addr < USER_TEXT_BASE + ARENA * PAGE ||
+                     addr > USER_TEXT_BASE + (LIMIT - n) * PAGE))
+            return -1;
+        lo = addr ? (addr - USER_TEXT_BASE) / PAGE : ARENA;
+        for (;; lo++) {
+            if (lo + n > LIMIT)
+                return -1;
+            unsigned i = 0;
+            while (i < n && !!im->layout.perm[lo + i] == release)
+                i++;
+            if (i == n)
+                break;
+            if (addr)
+                return -1;
+        }
+        hi = lo + n;
+    }
+    for (unsigned i = lo; i < hi; i++) {
+        im->layout.perm[i] = release ? 0 : RW_;
+        if (!release)
+            memset(im->text + i * PAGE, 0, PAGE);
+    }
+    map_user(im->text, im->layout.perm);
+    return a[8] == SYS_MMAP ? (long)(USER_TEXT_BASE + lo * PAGE) : 0;
+}
 static void syscall(proc_t *p) {
     Image *im = image(p);
     uint64_t *x = im->regs.x;
@@ -183,6 +238,11 @@ static void syscall(proc_t *p) {
     }
     case SYS_GETPID:
         x[0] = p->pid;
+        return;
+    case SYS_MMAP:
+    case SYS_MUNMAP:
+    case SYS_BRK:
+        x[0] = resize(im, x);
         return;
     case SYS_PIPE:
     case SYS_DUP2:
