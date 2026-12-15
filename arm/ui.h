@@ -1,0 +1,25 @@
+#pragma once
+#include "draw.h"
+
+enum App { TERMINAL, FILES, EDITOR, TASKS, SNAKE, APPS };
+typedef struct {
+    const char *title;
+    int x, y, w, h;
+    Color tint;
+} Window;
+#define INK 0x20273c
+#define MUTED 0x58657b
+#define PAPER 0xf9fafc
+#define ACCENT 0x4c4bd1
+#define WHITE 0xffffff
+#define BAR 48
+#define TITLE 40
+extern Window windows[APPS];
+void show(int app);
+void button(int x, int y, int w, const char *label, int selected);
+void rounded(int x, int y, int w, int h, int r, Color color);
+void wallpaper(void);
+void restore(void);
+int visible(int app);
+int display_online(void);
+void forget_window(int app);

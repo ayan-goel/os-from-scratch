@@ -28,3 +28,5 @@ results/
 tasks/
 notes/
 
+/build/
+__pycache__/

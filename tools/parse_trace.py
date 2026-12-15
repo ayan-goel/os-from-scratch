@@ -32,7 +32,7 @@ import sys
 
 ANSI_RE  = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
 TRACE_RE = re.compile(
-    r"^TRACE\s+tick=0x([0-9a-fA-F]+)\s+pid=0x([0-9a-fA-F]+)\s+ev=(\w+)\s*$"
+    r"^TRACE\s+tick=0x([0-9a-fA-F]+)\s+pid=0x([0-9a-fA-F]+)\s+ev=(\w+)(?: cpu=\d+ local=\d+)?\s*$"
 )
 
 EVENT_NAMES = {"SPAWN", "EXIT", "RUN", "YIELD", "PREEMPT", "SLEEP", "WAKE",

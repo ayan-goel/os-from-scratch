@@ -118,6 +118,13 @@ def analyze_one(path):
 
 
 def main():
+    if len(sys.argv) == 1:
+        from arm_metrics import flipper, read_samples
+        for cpus in (1,2):
+            flipper(read_samples(cpus=cpus)[0])
+        return 0
+    if sys.argv[1:] != ["--riscv"]:
+        raise SystemExit("usage: adaptation.py [--riscv]")
     if not os.path.isdir(PHASE6):
         print(f"adaptation: {PHASE6} not found", file=sys.stderr)
         return 1

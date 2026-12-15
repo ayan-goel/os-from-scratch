@@ -35,7 +35,11 @@ typedef struct {
 
 /* Exported ramfs table. The shell iterates this directly for `ls`. */
 extern inode_t ramfs[];
+#ifdef __aarch64__
+extern uint64_t NRAMFS;
+#else
 extern const uint64_t NRAMFS;
+#endif
 
 /*
  * fs_init — fill in .size for every binary inode by computing

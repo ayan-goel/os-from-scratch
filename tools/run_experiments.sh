@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+# ARM64 is the default. Explicit numeric phases retain the original RISC-V protocol.
+if [[ ${1:-arm64} == arm64 ]]; then
+    cd "$(dirname "$0")/.." || exit 1
+    if [[ $# -gt 0 ]]; then shift; fi
+    make arm && exec python3 tools/bench_arm.py "$@"
+    exit 1
+fi
+
 # run_experiments.sh — Phase 3/4/5 scheduler run matrix.
 #
 # Phase 3 (round-robin only):   3 quanta × 5 workloads          = 15 runs.

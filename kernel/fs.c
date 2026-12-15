@@ -8,6 +8,9 @@
  */
 
 #include "fs.h"
+#ifdef __aarch64__
+#include "store.h"
+#endif
 #include "defs.h"
 
 /* ── Embedded user binaries (linked by objcopy) ──────────────────── */
@@ -36,9 +39,14 @@ extern const unsigned char _binary_user_wolf_bin_end[];
 static const char readme_text[] =
     "os-from-scratch\n"
     "---------------\n"
+#ifdef __aarch64__
+    "Summit runs on AArch64. Use Files to open notes, Editor to save.\n"
+    "Try run spin 2, then switch policies in Tasks.\n"
+#else
     "A RISC-V kernel built from bare metal, ending in an online-learning\n"
     "process scheduler. Phase 2 adds an interactive shell, a flat ramfs,\n"
     "and an ANSI TUI.\n"
+#endif
     "\n"
     "commands:\n"
     "  help           list commands\n"
@@ -93,5 +101,10 @@ const inode_t *fs_lookup(const char *name) {
         if (str_eq(ramfs[i].name, name))
             return &ramfs[i];
     }
+#ifdef __aarch64__
+    for (int i = 0; i < SLOTS; i++)
+        if (documents[i].name && same(name, documents[i].name))
+            return &documents[i];
+#endif
     return NULL;
 }

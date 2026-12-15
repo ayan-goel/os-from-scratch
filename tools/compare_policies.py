@@ -7,7 +7,7 @@ combination produced by `bash tools/run_experiments.sh ${PHASE}` and
 prints a side-by-side comparison table per workload.
 
 Usage:
-  python3 tools/compare_policies.py            # phase 5 (default, back-compat)
+  python3 tools/compare_policies.py            # Summit ARM64
   python3 tools/compare_policies.py --phase 6  # phase 6 incl. flipper, wolf,
                                                # and per-policy cyc/dec column
 
@@ -135,9 +135,15 @@ def compare_workload(workload, phase_dir, show_cycles):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", type=int, default=5,
-                    help="phase to compare (5 or 6; default 5)")
+    ap.add_argument("--phase", type=int, default=None,
+                    help="explicit historical RISC-V phase (default ARM64)")
     args = ap.parse_args()
+
+    if args.phase is None:
+        from arm_metrics import comparison, read_samples
+        for cpus in (1,2):
+            comparison(read_samples(cpus=cpus)[0])
+        return 0
 
     phase_dir = os.path.join(ROOT, "results", f"phase{args.phase}")
     if not os.path.isdir(phase_dir):

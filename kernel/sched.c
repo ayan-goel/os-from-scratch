@@ -36,12 +36,22 @@ extern volatile uint64_t ticks;   /* defined in trap.c */
  * in order, so a single RUNNABLE proc with low pid doesn't starve the
  * higher-pid procs in its same sweep.
  */
+static inline int can_run(struct proc *p) {
+#ifdef __aarch64__
+    // EL1 holds the dispatch lock while the selected CPU's run queue
+    // filters candidates. The five ranking rules remain shared.
+    return p->state == RUNNABLE && (eligible_mask & (1UL << (p - proc_table)));
+#else
+    return p->state == RUNNABLE;
+#endif
+}
+
 static int rr_cursor = 0;
 
 static struct proc *rr_pick_next(void) {
     while (rr_cursor < NPROC) {
         struct proc *p = &proc_table[rr_cursor++];
-        if (p->state == RUNNABLE)
+        if (can_run(p))
             return p;
     }
     rr_cursor = 0;
@@ -97,7 +107,7 @@ static struct proc *mlfq_pick_next(void) {
         for (int i = 0; i < NPROC; i++) {
             int idx = (mlfq_cursor[lv] + i) % NPROC;
             struct proc *p = &proc_table[idx];
-            if (p->state != RUNNABLE)
+            if (!can_run(p))
                 continue;
             /*
              * Kernel threads (shell, tui — init_fn != 0) are
@@ -266,7 +276,7 @@ static struct proc *v1_pick_next(void) {
     for (int i = 0; i < NPROC; i++) {
         int idx = (v1_cursor + i) % NPROC;
         struct proc *p = &proc_table[idx];
-        if (p->state != RUNNABLE)
+        if (!can_run(p))
             continue;
         /* Kernel threads run only when no user work is RUNNABLE — same
          * trick as MLFQ. Treat them as having maximum τ. */
@@ -476,7 +486,7 @@ static struct proc *v2_pick_next(void) {
         for (int i = 0; i < NPROC; i++) {
             int idx = (v2_cursor + i) % NPROC;
             struct proc *p = &proc_table[idx];
-            if (p->state != RUNNABLE)
+            if (!can_run(p))
                 continue;
             /* Kernel threads → BATCH regardless of stored class. */
             int eff = (p->init_fn != 0) ? PCLASS_BATCH : p->proc_class;
@@ -759,7 +769,7 @@ static struct proc *v3_pick_next(void) {
         int64_t      best_score = 0;
         for (int i = 0; i < NPROC; i++) {
             struct proc *p = &proc_table[i];
-            if (p->state != RUNNABLE) continue;
+            if (!can_run(p)) continue;
             if (p->init_fn != 0) continue;
             int64_t s = v3_score(p);
             if (best == NULL || s > best_score) {
@@ -783,7 +793,7 @@ static struct proc *v3_pick_next(void) {
      * (typically just the kernel threads). */
     while (v3_cursor < NPROC) {
         struct proc *p = &proc_table[v3_cursor++];
-        if (p->state == RUNNABLE)
+        if (can_run(p))
             return p;
     }
 

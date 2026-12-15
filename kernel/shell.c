@@ -20,8 +20,16 @@
 #include "proc.h"
 #include "sched.h"
 #include "trace.h"
+#ifdef __aarch64__
+#include "board.h"
+#include "bench.h"
+#include "smp.h"
+#include "server.h"
+#include "store.h"
+#else
 #include "arch/riscv.h"
 #include "dev/clint.h"
+#endif
 #include "dev/uart.h"
 #include "defs.h"
 
@@ -29,6 +37,7 @@ extern volatile uint64_t ticks;   /* from trap.c */
 
 /* ── RX ring buffer ──────────────────────────────────────────────── */
 
+#ifndef __aarch64__
 #define RX_RING_SIZE 256
 static uint8_t rx_buf[RX_RING_SIZE];
 static ring_t  rx_ring;
@@ -50,6 +59,8 @@ const char *shell_current_input(void) {
     return input_buf;
 }
 
+#endif
+
 /* ── String helpers ──────────────────────────────────────────────── */
 
 static int str_eq(const char *a, const char *b) {
@@ -62,6 +73,7 @@ static int katoi(const char *s) {
     int val = 0;
     while (*s) {
         if (*s < '0' || *s > '9') return -1;
+        if (val > (2147483647 - (*s - '0')) / 10) return -1;
         val = val * 10 + (*s - '0');
         s++;
     }
@@ -93,19 +105,31 @@ static const char *state_tag(proc_state_t s) {
 /* ── Commands ────────────────────────────────────────────────────── */
 
 static void cmd_help(void) {
+#ifdef __aarch64__
+    out_puts("  ls [folder]   mkdir path     mv old new    rm path\n");
+    out_puts("  cat file      write file text              stat path\n");
+    out_puts("  chmod 400 file               cksum file    c4 file.c\n");
+    out_puts("  ping host     dns host       wget http://host/path [file]\n");
+    out_puts("  terminal      files          editor        tasks     snake\n");
+    out_puts("  run name [n]  ps             kill pid      stats     cores\n");
+    out_puts("  sched [rr | mlfq | v1 | v2 | bandit]       quantum [ms]\n");
+    out_puts("  trace [n|clear]              cycles        clear\n");
+    out_puts("  Up and Down scroll the terminal output.\n");
+#else
     out_puts("commands:\n");
     out_puts("  help              list commands\n");
-    out_puts("  ls                list files in the ramfs\n");
+    out_puts("  ls                list files\n");
     out_puts("  cat <file>        print a text file\n");
     out_puts("  ps                list all processes\n");
     out_puts("  run <name> [n]    spawn n copies of program name\n");
     out_puts("  kill <pid>        terminate process\n");
     out_puts("  stats             print scheduler statistics\n");
     out_puts("  sched [name]      show/swap scheduler (rr | mlfq | v1 | v2 | bandit)\n");
-    out_puts("  quantum [ms]      show/set timer quantum (stub)\n");
+    out_puts("  quantum [ms]      show/set timer quantum\n");
     out_puts("  trace [n|clear]   dump last n events (default 64), or clear ring\n");
     out_puts("  cycles            per-policy mean cycles/decision (Phase 6)\n");
     out_puts("  clear             clear the shell output panel\n");
+#endif
 }
 
 /*
@@ -130,6 +154,15 @@ static void cmd_cycles(void) {
      */
     uart_putc('\n');
     for (int i = 0; i < SCHED_POLICY_COUNT; i++) {
+#ifdef __aarch64__
+        /* CNTVCT measures elapsed counter ticks, independent of CPU frequency.
+         * Keep these samples out of the RISC-V cycle parser. */
+        out_puts(sched_policy_name_by_index(i));
+        out_puts(" counter ticks/pick: ");
+        uint64_t picks = sched_decisions_total[i];
+        out_putdec(picks ? sched_cycles_total[i] / picks : 0);
+        out_putc('\n');
+#else
         uart_puts("CYCLES policy=");
         uart_puts(sched_policy_name_by_index(i));
         uart_puts(" decisions=");
@@ -142,9 +175,12 @@ static void cmd_cycles(void) {
                       : 0;
         uart_putdec(mean);
         uart_putc('\n');
+#endif
     }
+#ifndef __aarch64__
     /* TUI ack so the user knows the dump happened. */
     out_puts("cycles: 5 policy rows (see stdout)\n");
+#endif
 }
 
 static void cmd_clear(void) {
@@ -157,13 +193,20 @@ static void cmd_stats(void) {
      * over the whole run (ticks = 10 ms each → decisions * 100 / ticks).
      * Fine-grained rates come from parse_trace.py on a trace dump.
      */
-    out_puts("sched: round-robin  quantum=");
+    out_puts("sched: ");
+    out_puts(active_sched->name);
+    out_puts("  quantum=");
     out_putdec(timer_interval / 10000);
     out_puts("ms  ticks=");
     out_putdec(ticks);
     out_puts("  decisions=");
     out_putdec(sched_total_decisions);
+#ifdef __aarch64__
+    uint64_t elapsed = millis();
+    uint64_t dps = elapsed ? sched_total_decisions * 1000 / elapsed : 0;
+#else
     uint64_t dps = (ticks > 0) ? (sched_total_decisions * 100 / ticks) : 0;
+#endif
     out_puts("  dec/s=");
     out_putdec(dps);
     out_putc('\n');
@@ -282,10 +325,14 @@ static void cmd_sched(const char *arg) {
         return;
     }
 
+#ifndef __aarch64__
     CSR_CLEAR(mstatus, MSTATUS_MIE);
+#endif
     active_sched = p;
     p->on_activate();
+#ifndef __aarch64__
     CSR_SET(mstatus, MSTATUS_MIE);
+#endif
 
     out_puts("sched: switched to ");
     out_puts(p->name);
@@ -390,6 +437,12 @@ static void cmd_trace(const char *arg) {
         uart_hex_fixed((uint64_t)e.pid, 2);
         uart_puts(" ev=");
         uart_puts(ev_name(e.type));
+#ifdef __aarch64__
+        uart_puts(" cpu=");
+        uart_putdec(e.cpu);
+        uart_puts(" local=");
+        uart_putdec(e.local_tick);
+#endif
         uart_putc('\n');
     }
 
@@ -432,6 +485,14 @@ static void cmd_quantum(const char *arg) {
 }
 
 static void cmd_ls(void) {
+#ifdef __aarch64__
+    for (int i = 0; i < INODES; i++) {
+        if (!documents[i].name||resolve(0,documents[i].name)!=i+1) continue;
+        out_puts("[d] ");
+        out_puts(documents[i].name);
+        out_putc('\n');
+    }
+#endif
     for (uint64_t i = 0; i < NRAMFS; i++) {
         out_putc('[');
         out_putc(ramfs[i].type == FT_BINARY ? 'b' : 't');
@@ -464,6 +525,7 @@ static void cmd_cat(const char *arg) {
     /* Walk bytes (out_puts would stop at an embedded NUL). */
     for (uint64_t i = 0; i < in->size; i++)
         out_putc((char)in->data[i]);
+    if (in->size && in->data[in->size - 1] != '\n') out_putc('\n');
 }
 
 static void cmd_ps(void) {
@@ -515,6 +577,9 @@ static void cmd_run(char *arg) {
         n = parsed;
     }
 
+#ifdef __aarch64__
+    if(launch_window(arg)) return;
+#endif
     const inode_t *bin = fs_lookup(arg);
     if (bin == NULL) {
         out_puts("run: ");
@@ -561,12 +626,18 @@ static void cmd_kill(const char *arg) {
         out_puts("kill: no such pid\n");
         return;
     }
+#ifndef __aarch64__
     if (target == current) {
         out_puts("kill: cannot kill shell\n");
         return;
     }
 
+#else
+    terminate_proc(target);
+#endif
+#ifndef __aarch64__
     target->state = ZOMBIE;
+#endif
 
     out_puts("killed pid ");
     out_putdec((uint64_t)pid);
@@ -575,7 +646,7 @@ static void cmd_kill(const char *arg) {
 
 /* ── Command dispatch ────────────────────────────────────────────── */
 
-static void shell_exec_command(char *line) {
+void shell_exec_command(char *line) {
     while (*line == ' ') line++;
 
     if (*line == '\0')
@@ -588,6 +659,34 @@ static void shell_exec_command(char *line) {
         while (*arg == ' ') arg++;
     }
 
+#ifdef __aarch64__
+    if (str_eq(line,"mkdir")||str_eq(line,"mv")||str_eq(line,"rm")||
+        str_eq(line,"chmod")||str_eq(line,"stat")||(str_eq(line,"ls")&&*arg)){
+        char args[120];
+        unsigned n=strlen(line),m=strlen(arg);
+        if(!m||n+m+2>sizeof args){out_puts("Expected path\n");return;}
+        memcpy(args,line,n);args[n]=' ';memcpy(args+n+1,arg,m+1);
+        if(!run_program("fs",args))out_puts("Cannot start fs\n");
+        return;
+    }
+    if (str_eq(line,"cores")){smp_report();return;}
+    if (str_eq(line, "bench")) {
+        char *workload;
+        split_arg(arg, &workload);
+        bench_start(arg, workload);
+        return;
+    }
+    if (str_eq(line, "write")) {
+        char *body;
+        split_arg(arg, &body);
+        unsigned len = 0;
+        while (body[len]) len++;
+        const char *error = save(arg, body, len);
+        out_puts(error ? error : "Saved");
+        out_putc('\n');
+        return;
+    }
+#endif
     if (str_eq(line, "help"))    { cmd_help();        return; }
     if (str_eq(line, "ls"))      { cmd_ls();          return; }
     if (str_eq(line, "cat"))     { cmd_cat(arg);      return; }
@@ -601,6 +700,9 @@ static void shell_exec_command(char *line) {
     if (str_eq(line, "trace"))   { cmd_trace(arg);    return; }
     if (str_eq(line, "cycles"))  { cmd_cycles();      return; }
 
+#ifdef __aarch64__
+    if(launch_window(line)||run_program(line,arg))return;
+#endif
     out_puts("unknown command: ");
     out_puts(line);
     out_puts("\n");
@@ -608,6 +710,7 @@ static void shell_exec_command(char *line) {
 
 /* ── Line editor ─────────────────────────────────────────────────── */
 
+#ifndef __aarch64__
 static uint64_t shell_readline(void) {
     input_len = 0;
     input_buf[0] = '\0';
@@ -659,3 +762,5 @@ void shell_thread(void) {
         shell_exec_command(input_buf);
     }
 }
+
+#endif
