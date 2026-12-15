@@ -32,3 +32,6 @@ void draw_tasks(int x, int y);
 void task_click(int x, int y);
 void task_page(int step);
 int visible(int app);
+void snake_key(int c);
+int snake_tick(int focus, uint64_t now);
+void draw_snake(int x, int y);

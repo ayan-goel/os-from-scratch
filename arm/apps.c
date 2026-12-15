@@ -51,6 +51,8 @@ static void terminal(int x, int y) {
     box(x + 39 + width(s, MONO), y + 277, 7, 15, 0x69e8cb);
 }
 void paint(int app, int x, int y) {
+    if (app == SNAKE)
+        draw_snake(x, y);
     if (app == TASKS)
         draw_tasks(x, y);
     if (app == TERMINAL)
@@ -67,6 +69,8 @@ void click(int app, int x, int y) {
         doc_click(app, x, y);
 }
 void type(int app, int c) {
+    if (app == SNAKE)
+        snake_key(c);
     if (app == TASKS && (c == UP || c == DOWN))
         task_page(c == UP ? -5 : 5);
     if (app == TERMINAL) {
@@ -84,7 +88,6 @@ void type(int app, int c) {
         edit_key(c);
 }
 int update(int focus, uint64_t now) {
-    (void)focus;
     static uint64_t refresh;
     static uint64_t head;
     int changed = head != output_ring.head;
@@ -93,5 +96,5 @@ int update(int focus, uint64_t now) {
         refresh = now + 250;
         changed = 1;
     }
-    return changed;
+    return snake_tick(focus, now) || changed;
 }
