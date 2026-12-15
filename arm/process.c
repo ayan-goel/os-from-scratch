@@ -5,6 +5,7 @@
 #include "proc.h"
 #include "sched.h"
 #include "shell.h"
+#include "store.h"
 #include "syscall.h"
 #include "trace.h"
 
@@ -288,6 +289,7 @@ void boot(void) {
     KASSERT(!translate(images, 0x40080000, 1, 0) && !translate(images, STACK + 4095, 4, 1),
             "user bounds");
     uart_puts("MMU bounds OK\n");
+    mount_disk();
     desktop_init();
     out_puts("Shell ready. Type help for commands.\n");
     for (;;) {

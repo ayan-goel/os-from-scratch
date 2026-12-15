@@ -22,6 +22,7 @@
 #include "trace.h"
 #ifdef __aarch64__
 #include "board.h"
+#include "store.h"
 #else
 #include "arch/riscv.h"
 #include "dev/clint.h"
@@ -103,7 +104,10 @@ static const char *state_tag(proc_state_t s) {
 static void cmd_help(void) {
     out_puts("commands:\n");
     out_puts("  help              list commands\n");
-    out_puts("  ls                list files in the ramfs\n");
+    out_puts("  ls                list files\n");
+#ifdef __aarch64__
+    out_puts("  write <file> <text>  save a line to disk\n");
+#endif
     out_puts("  cat <file>        print a text file\n");
     out_puts("  ps                list all processes\n");
     out_puts("  run <name> [n]    spawn n copies of program name\n");
@@ -446,6 +450,14 @@ static void cmd_quantum(const char *arg) {
 }
 
 static void cmd_ls(void) {
+#ifdef __aarch64__
+    for (int i = 0; i < SLOTS; i++) {
+        if (!documents[i].name) continue;
+        out_puts("[d] ");
+        out_puts(documents[i].name);
+        out_putc('\n');
+    }
+#endif
     for (uint64_t i = 0; i < NRAMFS; i++) {
         out_putc('[');
         out_putc(ramfs[i].type == FT_BINARY ? 'b' : 't');
@@ -478,6 +490,7 @@ static void cmd_cat(const char *arg) {
     /* Walk bytes (out_puts would stop at an embedded NUL). */
     for (uint64_t i = 0; i < in->size; i++)
         out_putc((char)in->data[i]);
+    if (in->size && in->data[in->size - 1] != '\n') out_putc('\n');
 }
 
 static void cmd_ps(void) {
@@ -607,6 +620,18 @@ void shell_exec_command(char *line) {
         while (*arg == ' ') arg++;
     }
 
+#ifdef __aarch64__
+    if (str_eq(line, "write")) {
+        char *body;
+        split_arg(arg, &body);
+        unsigned len = 0;
+        while (body[len]) len++;
+        const char *error = save(arg, body, len);
+        out_puts(error ? error : "Saved");
+        out_putc('\n');
+        return;
+    }
+#endif
     if (str_eq(line, "help"))    { cmd_help();        return; }
     if (str_eq(line, "ls"))      { cmd_ls();          return; }
     if (str_eq(line, "cat"))     { cmd_cat(arg);      return; }
