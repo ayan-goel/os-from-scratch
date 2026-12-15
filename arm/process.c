@@ -184,14 +184,26 @@ static void syscall(proc_t *p) {
     case SYS_GETPID:
         x[0] = p->pid;
         return;
+    case SYS_PIPE:
+    case SYS_DUP2:
     case SYS_OPEN:
     case SYS_CLOSE:
     case SYS_STAT:
     case SYS_SEEK:
     case SYS_READDIR:
     case SYS_READ:
-    case SYS_WRITE:
-        x[0] = file_call(p, x);
+    case SYS_WRITE: {
+        long result = file_call(p, x);
+        if (result == RETRY_IO) {
+            // No bytes were consumed. Retry the SVC with its original arguments
+            // after a timer wake, allowing the other endpoint to make progress.
+            im->regs.pc -= 4;
+            p->state = SLEEPING;
+            p->wake_tick = ticks + 1;
+            trace_emit(EV_SLEEP, p->pid);
+        } else
+            x[0] = result;
+    }
         return;
     case SYS_FORK: {
         proc_t *child = allocate();

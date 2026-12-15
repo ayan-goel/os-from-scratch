@@ -1,14 +1,20 @@
-#include "board.h"
 #include "files.h"
 #include "abi.h"
+#include "board.h"
 #include "io.h"
 #include "server.h"
 #include "store.h"
 #define NFDS 16
-enum { INPUT, OUTPUT, REGULAR, DIRECTORY };
+enum { INPUT, OUTPUT, REGULAR, DIRECTORY, READER, WRITER };
+typedef struct {
+    unsigned start, used, readers, writers;
+    char data[512];
+} Pipe;
+static Pipe pipes[32];
 typedef struct {
     int refs, kind, flags;
     long pos;
+    Pipe *pipe;
     const inode_t *node;
 } Handle;
 static Handle handles[NPROC * NFDS];
@@ -42,7 +48,13 @@ static int attach(proc_t *p, Handle value) {
 }
 static void drop(Handle **entry) {
     if (*entry) {
-        (*entry)->refs--;
+        Handle *h = *entry;
+        if (!--h->refs && h->pipe) {
+            if (h->kind == WRITER)
+                h->pipe->writers--;
+            else
+                h->pipe->readers--;
+        }
         *entry = NULL;
     }
 }
@@ -92,7 +104,59 @@ static int path_call(proc_t *p, uint64_t *x) {
         return -1;
     return attach(p, (Handle){.kind = REGULAR, .flags = flags, .node = f});
 }
+static long new_pipe(proc_t *p, uint64_t addr) {
+    int *pair = user_range(p, addr, 2 * sizeof(int), 1);
+    if (!pair)
+        return -1;
+    for (unsigned i = 0; i < 32; i++) {
+        Pipe *q = pipes + i;
+        if (q->readers || q->writers)
+            continue;
+        *q = (Pipe){.readers = 1, .writers = 1};
+        int r = attach(p, (Handle){.kind = READER, .pipe = q});
+        if (r < 0) {
+            *q = (Pipe){0};
+            return -1;
+        }
+        int w = attach(p, (Handle){.kind = WRITER, .pipe = q});
+        if (w < 0) {
+            drop(table(p) + r);
+            q->writers = 0;
+            return -1;
+        }
+        memcpy(pair, &r, sizeof r);
+        memcpy((char *)pair + sizeof r, &w, sizeof w);
+        return 0;
+    }
+    return -1;
+}
+static long transfer(Handle *h, int op, char *buf, uint64_t len) {
+    Pipe *q = h->pipe;
+    unsigned cap = sizeof q->data;
+    if (op == SYS_READ && h->kind == READER) {
+        if (!q->used)
+            return q->writers ? RETRY_IO : 0;
+        if (len > q->used)
+            len = q->used;
+        for (unsigned i = 0; i < len; i++)
+            buf[i] = q->data[q->start++ % cap];
+        q->used -= len;
+    } else if (op == SYS_WRITE && h->kind == WRITER) {
+        if (!q->readers)
+            return -1;
+        if (q->used == cap)
+            return RETRY_IO;
+        if (len > cap - q->used)
+            len = cap - q->used;
+        for (unsigned i = 0; i < len; i++)
+            q->data[(q->start + q->used++) % cap] = buf[i];
+    } else
+        return -1;
+    return len;
+}
 long file_call(proc_t *p, uint64_t *x) {
+    if (x[8] == SYS_PIPE)
+        return new_pipe(p, x[0]);
     if (x[8] == SYS_OPEN || x[8] == SYS_STAT)
         return path_call(p, x);
     if (x[0] >= NFDS)
@@ -100,6 +164,17 @@ long file_call(proc_t *p, uint64_t *x) {
     Handle **entry = &table(p)[x[0]], *h = *entry;
     if (!h)
         return -1;
+    if (x[8] == SYS_DUP2) {
+        if (x[1] >= NFDS)
+            return -1;
+        Handle **dst = table(p) + x[1];
+        if (dst != entry) {
+            drop(dst);
+            *dst = h;
+            h->refs++;
+        }
+        return x[1];
+    }
     if (x[8] == SYS_CLOSE) {
         drop(entry);
         return 0;
@@ -133,6 +208,8 @@ long file_call(proc_t *p, uint64_t *x) {
     char *buf = user_range(p, x[1], len, x[8] == SYS_READ);
     if (!buf)
         return -1;
+    if (h->pipe)
+        return transfer(h, x[8], buf, len);
     if (x[8] == SYS_WRITE && h->kind == OUTPUT) {
         for (unsigned long i = 0; i < len; i++)
             out_putc(buf[i]);

@@ -9,4 +9,5 @@ with TemporaryDirectory() as tmp:
     with machine(*drive(path)) as run:
         run("PASS process ABI", "run abitest")
         run("PASS file descriptions","run fdtest")
+        run("PASS pipe EOF and backpressure","run pipetest")
 print("PASS guest programs")
