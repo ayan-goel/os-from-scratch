@@ -55,15 +55,13 @@ static uint64_t leaf[512] __attribute__((aligned(4096)));
 #define NORMAL 0x704UL
 #define PXN (1UL << 53)
 #define UXN (1UL << 54)
-void map_user(void *text, void *stack) {
-    // Break before make. ASID zero is reused on every switch.
-    for (int i = 0; i < 4; i++)
-        leaf[i] = 0;
-    leaf[8] = 0;
+void map_user(void *base, const uint8_t *perm) {
+    memset(leaf, 0, sizeof leaf);
     __asm__ volatile("dsb ishst; tlbi vmalle1; dsb ish; isb" ::: "memory");
-    for (int i = 0; i < 4; i++)
-        leaf[i] = ((uintptr_t)text + i * 4096) | NORMAL | PXN | 0xc3;
-    leaf[8] = (uintptr_t)stack | NORMAL | PXN | UXN | 0x43;
+    for (int i = 0; i < 512; i++)
+        if (perm[i])
+            leaf[i] = ((uintptr_t)base + i * 4096) | NORMAL | PXN |
+                      (perm[i] == 5 ? 0xc3 : UXN | 0x43);
     __asm__ volatile("dsb ishst; isb" ::: "memory");
 }
 static void mmu(void) {

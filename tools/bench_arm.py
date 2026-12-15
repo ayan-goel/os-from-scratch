@@ -18,7 +18,10 @@ JOBS = ("cpu_bound", "io_bound", "mixed", "bursty", "forker", "concurrent", "fli
 QEMU = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-nic", "none",
         "-cpu", "cortex-a72,pmu=on", "-m", "256M", "-smp", "1", "-display", "none",
         "-serial", "stdio", "-monitor", "none", "-accel", "tcg",
-        "-icount", "shift=0,sleep=on", "-kernel", "build/os.elf"]
+        "-icount", "shift=0,sleep=on", "-kernel", "build/os.elf",
+        "-global","virtio-mmio.force-legacy=false",
+        "-drive","file=build/system.img,format=raw,readonly=on,if=none,id=sys",
+        "-device","virtio-blk-device,drive=sys"]
 
 
 def capture(policy, job):

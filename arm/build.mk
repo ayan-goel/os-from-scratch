@@ -11,12 +11,13 @@ endif
 ACC = $(LLVM)clang --target=aarch64-none-elf -mgeneral-regs-only -ffreestanding \
        -fno-stack-protector -O2 -g -Wall -Wextra -Werror -MMD -MP -Ikernel -Iarm
 ALD = $(LLD)ld.lld
-ARM_SRC := $(wildcard arm/*.c) kernel/fs.c kernel/sched.c kernel/shell.c \
+ARM_SRC := $(wildcard arm/*.c) kernel/sched.c kernel/shell.c \
            kernel/trace.c kernel/ring.c kernel/io.c
 ARM_OBJ := build/arm/boot.o $(patsubst %.c,build/%.o,$(ARM_SRC)) \
            $(patsubst %,build/user/%_bin.o,$(USER_PROGS))
 ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -nic none -m 256M -smp 1 \
-            -kernel build/os.elf -serial stdio -monitor none
+            -kernel build/os.elf -serial stdio -monitor none -global virtio-mmio.force-legacy=false \
+  -drive file=build/system.img,format=raw,readonly=on,if=none,id=system -device virtio-blk-device,drive=system
 .PHONY: arm headless run test demo
 ifeq ($(HOST_OS)-$(HOST_CPU),Darwin-arm64)
 ACCEL ?= hvf
@@ -29,7 +30,7 @@ else
 DISPLAY_BACKEND ?= gtk
 endif
 VCPU = $(if $(filter hvf,$(ACCEL)),host,cortex-a72)
-DESKTOP_DEVICES := -global virtio-mmio.force-legacy=false -device ramfb \
+DESKTOP_DEVICES := -device ramfb \
         -device virtio-keyboard-device -device virtio-tablet-device \
         -drive file=summit.img,format=raw,if=none,id=notes -device virtio-blk-device,drive=notes
 
@@ -51,7 +52,7 @@ test: arm
 demo: arm
 	python3 tests/demo.py
 
-arm: build/os.elf
+arm: build/os.elf build/system.img
 headless: arm
 	$(ARM_QEMU) -cpu cortex-a72 -accel tcg -display none
 
@@ -70,7 +71,7 @@ build/user/%_bin.o: build/user/%.o build/user/ulib.o arm/user.ld
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
 
-PROGRAMS := $(USER_PROGS)
+PROGRAMS := $(USER_PROGS) zero
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o

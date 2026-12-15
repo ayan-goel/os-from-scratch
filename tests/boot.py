@@ -7,10 +7,13 @@ from contextlib import contextmanager
 
 
 @contextmanager
-def machine(*extra):
+def machine(*extra, system="build/system.img"):
     args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-nic", "none",
             "-cpu", "cortex-a72", "-accel", "tcg", "-m", "256M", "-display", "none",
-            "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf", *extra]
+            "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf",
+            "-global","virtio-mmio.force-legacy=false",
+            "-drive",f"file={system},format=raw,if=none,id=sys,readonly=on",
+            "-device","virtio-blk-device,drive=sys", *extra]
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as vm:
         data = b""
 

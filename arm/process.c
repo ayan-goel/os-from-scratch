@@ -10,15 +10,16 @@
 #include "syscall.h"
 #include "trace.h"
 
-#define TEXT_SIZE 16384
-#define STACK 0x80008000UL
+#include "program.h"
+#define STACK (USER_TEXT_BASE + USER_SIZE - PAGE)
 typedef struct {
     uint64_t x[31], sp, pc, flags;
 } Frame;
 _Static_assert(sizeof(Frame) == 272, "boot.S return layout");
 extern int enter(Frame *);
 typedef struct {
-    uint8_t text[TEXT_SIZE], stack[4096];
+    uint8_t text[USER_SIZE];
+    Layout layout;
     Frame regs;
     int waiting;
 } __attribute__((aligned(4096))) Image;
@@ -52,15 +53,19 @@ static void sync_code(Image *im) {
     // EL1 writes through a different alias than EL0 fetches. Clean to
     // the point of unification before invalidating stale instruction lines.
     unsigned step = 4u << ((READ(ctr_el0) >> 16) & 15);
-    for (unsigned i = 0; i < TEXT_SIZE; i += step)
+    for (unsigned i = 0; i < im->layout.end; i += step)
         __asm__ volatile("dc cvau, %0" ::"r"(&im->text[i]) : "memory");
     __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
 }
-static void load(proc_t *p, const void *data, uint64_t size, const char *name) {
+static void load(proc_t *p, const void *data, const Layout *l, const char *name) {
     Image *im = image(p);
-    memset(im, 0, sizeof *im);
-    memcpy(im->text, data, size);
-    im->regs = (Frame){.sp = STACK + 4096, .pc = USER_TEXT_BASE};
+    im->layout = *l;
+    im->waiting = 0;
+    for (int i = 0; i < 512; i++)
+        if (l->perm[i])
+            memset(im->text + i * PAGE, 0, PAGE);
+    copy_elf(data, im->text);
+    im->regs = (Frame){.sp = STACK + 4096, .pc = l->entry};
     int i = 0;
     for (; i < 15 && name[i]; i++)
         p->name[i] = name[i];
@@ -68,25 +73,24 @@ static void load(proc_t *p, const void *data, uint64_t size, const char *name) {
     sync_code(im);
 }
 proc_t *proc_exec_static(const void *bin, uint64_t size, uint64_t va, const char *name) {
-    if (va != USER_TEXT_BASE || size > TEXT_SIZE)
+    Layout l;
+    if (va != USER_TEXT_BASE || !plan_elf(bin, size, &l))
         return NULL;
     proc_t *p = allocate();
     if (p) {
-        load(p, bin, size, name);
+        load(p, bin, &l, name);
         p->state = RUNNABLE;
     }
     return p;
 }
-
-// Validate the entire span against a single mapping before using its EL1
-// alias. Subtraction avoids accepting a length that wraps around the VA.
 static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
-    if (addr >= STACK && addr < STACK + 4096 && len <= STACK + 4096 - addr)
-        return im->stack + (addr - STACK);
-    if (!write && addr >= USER_TEXT_BASE && addr < USER_TEXT_BASE + TEXT_SIZE &&
-        len <= USER_TEXT_BASE + TEXT_SIZE - addr)
-        return im->text + (addr - USER_TEXT_BASE);
-    return NULL;
+    uint64_t off = addr - USER_TEXT_BASE;
+    if (off >= USER_SIZE || len > USER_SIZE - off)
+        return NULL;
+    for (unsigned i = off / PAGE; i < (off + len + PAGE - 1) / PAGE; i++)
+        if (!im->layout.perm[i] || (write && im->layout.perm[i] != RW_))
+            return NULL;
+    return im->text + off;
 }
 
 static void wait_child(proc_t *p) {
@@ -185,9 +189,11 @@ static void syscall(proc_t *p) {
             if ((name[i] = *c))
                 continue;
             const inode_t *bin = fs_lookup(name);
-            if (!bin || bin->type != FT_BINARY || bin->size > TEXT_SIZE)
+            Layout layout;
+            if (!bin || bin->type != FT_BINARY || !plan_elf(bin->data, bin->size, &layout))
                 break;
-            load(p, bin->data, bin->size, name);
+            load(p, bin->data, &layout, name);
+            map_user(im->text, im->layout.perm);
             return;
         }
         break;
@@ -263,7 +269,7 @@ static void dispatch(void) {
         current->first_run_tick = ticks;
     trace_emit(EV_RUN, current->pid);
     Image *im = image(current);
-    map_user(im->text, im->stack);
+    map_user(im->text, im->layout.perm);
 }
 static char line[80];
 void console_key(int c) {

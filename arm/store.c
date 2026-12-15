@@ -111,7 +111,7 @@ static int mount_at(uintptr_t port) {
 }
 void mount_disk(void) {
     for (uintptr_t p = 0xa000000; p < 0xa004000; p += 512)
-        if (REG(p) == 0x74726976 && REG(p + 8) == 2) {
+        if (REG(p) == 0x74726976 && REG(p + 8) == 2 && REG(p + 0x100) != 8192) {
             if (mount_at(p))
                 uart_puts("Disk mounted\n");
             else {
