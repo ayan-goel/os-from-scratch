@@ -13,3 +13,4 @@ int width(const char *s, int font);
 void text(int x, int y, const char *s, Color c, int font);
 void desktop_init(void);
 void desktop(void);
+void desktop_refresh(void);

@@ -45,6 +45,13 @@ class Screen:
         for c in line:
             self.press({" ": "spc", "\n": "ret", ".": "dot", "-": "minus"}.get(c, c))
 
+    def pixel(self, x, y):
+        path = Path("build/probe.ppm").absolute()
+        self.command("screendump", filename=str(path))
+        pixels = path.read_bytes().split(b"\n", 3)[3]
+        i = 3 * (y * 1024 + x)
+        return int.from_bytes(pixels[i:i+3], "big")
+
     def capture(self, name):
         path = Path("build", name + ".png").absolute()
         self.command("screendump", filename=str(path), format="png")
@@ -71,10 +78,33 @@ def desktop(*extra):
                     screen.stream.close()
 
 
+def settle(ui):
+    ui.expect("Scanout ready", b"\f")
+
+
+def windows(ui):
+    ui.type("ps\n")
+    ui.expect("STATE")
+    settle(ui)
+    original = ui.capture("terminal")
+    ui.point(100, 140, True)
+    ui.point(250, 240, True)
+    ui.point(250, 240, False)
+    settle(ui)
+    moved = ui.capture("moved")
+    assert moved != original and ui.pixel(680, 400) == 0x151B2D
+    ui.click(720, 237)
+    settle(ui)
+    closed = ui.capture("closed")
+    assert ui.pixel(680, 400) != 0x151B2D
+    ui.click(200, 20)
+    settle(ui)
+    assert ui.capture("opened") != closed and ui.pixel(680, 400) == 0x151B2D
+    ui.type("ls\n")
+    ui.expect("README")
+
+
 if __name__ == "__main__":
     with desktop() as ui:
-        ui.click(200, 200)
-        ui.expect("pointer")
-        ui.type("ps\n")
-        ui.expect("STATE")
-        ui.capture("display")
+        windows(ui)
+    print("PASS keyboard, pointer, drag, close and reopen")

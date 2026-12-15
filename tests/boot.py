@@ -17,7 +17,7 @@ def machine(*extra):
         def expect(pattern, command=None):
             nonlocal data
             if command:
-                vm.stdin.write((command + "\n").encode())
+                vm.stdin.write(command if isinstance(command, bytes) else (command + "\n").encode())
                 vm.stdin.flush()
             deadline = time.monotonic() + 10
             while pattern.encode() not in data:

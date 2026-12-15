@@ -265,8 +265,15 @@ static void service(void) {
     static uint64_t sent;
     desktop();
     int c;
-    while ((c = uart_getc()) >= 0)
-        console_key(c);
+    while ((c = uart_getc()) >= 0) {
+        // Serial form feed is a display fence for headless clients. Leave
+        // keyboard focus, command history and document contents untouched.
+        if (c == 12) {
+            desktop_refresh();
+            uart_puts("Scanout ready\n");
+        } else
+            console_key(c);
+    }
     if (sent > output_ring.head || sent < output_ring.tail)
         sent = output_ring.tail;
     while (sent < output_ring.head)
