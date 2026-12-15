@@ -1,52 +1,96 @@
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector("canvas");
-const status = text => { $("state").textContent=text; $("detail").textContent=text; };
-function fail(err) {
-  $("cover").hidden=false;
-  document.querySelector("h1").textContent="Summit could not start";
-  status(err.message || String(err));
-}
 const dialog = document.querySelector("dialog");
-function help(show) {
-  $("how").hidden=!show;
-  $("uart").hidden=show;
-  dialog.showModal();
-}
-$("guide").onclick=()=>help(true);
-$("logs").onclick=()=>help(false);
-$("close").onclick=()=>dialog.close();
-dialog.onclose=()=>canvas.focus();
-$("expand").onclick=async()=>{
-  if (document.fullscreenElement) await document.exitFullscreen();
-  else await document.documentElement.requestFullscreen();
-  canvas.focus();
-};
-document.onfullscreenchange=()=>{$("expand").textContent=document.fullscreenElement?"Exit fullscreen":"Fullscreen";};
 let vm;
-$("restart").onclick=async()=>{if(vm)await vm.sync();location.reload();};
-async function start() {
-  if (!crossOriginIsolated) {
-    if (!navigator.serviceWorker || sessionStorage.isolationAttempt) {
-      throw Error("Open this page directly in Chrome with site storage enabled.");
-    }
-    sessionStorage.isolationAttempt="1";
-    await navigator.serviceWorker.register("./isolate.js");
-    await navigator.serviceWorker.ready;
+let failed = false;
+
+function status(text) {
+  $("state").textContent = text;
+  $("detail").textContent = text;
+}
+
+function fail(error, unsupported = false) {
+  failed = true;
+  document.body.className = "failed";
+  $("cover").hidden = false;
+  $("state").textContent = "Stopped";
+  $("phase").textContent = unsupported ? "Browser requirements" : "Virtual machine";
+  $("heading").textContent = unsupported ? "This browser can’t run Summit" : "Summit couldn’t start";
+  $("detail").textContent = error.message || String(error);
+  document.querySelector("progress").hidden = true;
+  $("retry").hidden = unsupported;
+  canvas.tabIndex = -1;
+}
+
+function help(show) {
+  $("dialog-name").textContent = show ? "Controls" : "Serial console";
+  $("how").hidden = !show;
+  $("uart").hidden = show;
+  dialog.showModal();
+  if (!show) $("uart").scrollTop = $("uart").scrollHeight;
+}
+
+$("guide").onclick = () => help(true);
+$("logs").onclick = () => help(false);
+$("close").onclick = () => dialog.close();
+$("retry").onclick = () => location.reload();
+$("expand").hidden = !document.fullscreenEnabled;
+$("expand").onclick = async () => {
+  try {
+    await document.documentElement.requestFullscreen();
+    canvas.focus();
+  } catch {
+    $("expand").hidden = true;
+  }
+};
+$("restart").onclick = async () => {
+  try {
+    if (vm) await vm.sync();
     location.reload();
+  } catch {
+    $("disk").textContent = "Could not save. Restart cancelled.";
+  }
+};
+
+async function start() {
+  if (!window.isSecureContext || !window.WebAssembly || !window.Worker ||
+      !window.DecompressionStream || !window.Atomics) {
+    fail("Open the HTTPS demo in a current desktop version of Chrome or Edge. This virtual machine needs WebAssembly and shared memory.", true);
     return;
   }
-  sessionStorage.removeItem("isolationAttempt");
-  const {launch}=await import("./guest.js");
-  vm=await launch(canvas,status,text=>$("disk").textContent=text,log=>{
-    if($("uart").textContent!==log){
-      $("uart").textContent=log.slice(-10000);
-      $("uart").scrollTop=$("uart").scrollHeight;
+  if (!window.crossOriginIsolated) {
+    // Pages cannot set COOP/COEP directly. Reload only once when its
+    // project-scoped service worker is ready to supply the headers.
+    try {
+      if (!navigator.serviceWorker || sessionStorage.isolationAttempt) throw Error();
+      sessionStorage.isolationAttempt = "1";
+      await navigator.serviceWorker.register("./isolate.js");
+      await navigator.serviceWorker.ready;
+      location.reload();
+    } catch {
+      fail("Open the demo in its own tab and allow site storage. The emulator needs cross-origin isolation to share memory.", true);
     }
-  });
+    return;
+  }
+  if (!window.SharedArrayBuffer) {
+    fail("Enable shared memory in a 64-bit desktop browser, then reload this page.", true);
+    return;
+  }
+  try { sessionStorage.removeItem("isolationAttempt"); } catch { /* Headers already provide isolation. */ }
+  const {launch} = await import("./guest.js");
+  vm = await launch(canvas, status, text => $("disk").textContent = text, log => {
+    const tail = log.slice(-10000);
+    if ($("uart").textContent !== tail) {
+      $("uart").textContent = tail;
+      $("uart").scrollTop = $("uart").scrollHeight;
+    }
+  }, fail);
+  if (failed) return;
   status("Running");
-  $("cover").hidden=true;
+  $("cover").hidden = true;
   document.body.classList.add("ready");
-  canvas.focus();
+  // Let a keyboard user stay in the controls if they navigated during boot.
+  if (document.activeElement === document.body) canvas.focus({preventScroll:true});
   const held=new Set();
   const codes={
     Escape:1,Minus:12,Equal:13,Backspace:14,Tab:15,BracketLeft:26,BracketRight:27,
@@ -61,7 +105,15 @@ async function start() {
     if(down)held.add(code);else held.delete(code);
   }
   canvas.onkeydown=canvas.onkeyup=e=>{
-    if(e.metaKey||e.altKey)return;
+    if (e.metaKey || e.altKey) return;
+    if (e.shiftKey && e.code === "Tab") {
+      e.preventDefault();
+      if (e.type === "keydown") {
+        if (document.fullscreenElement) document.exitFullscreen();
+        $("guide").focus();
+      }
+      return;
+    }
     const code=codes[e.code];
     if(!code)return;
     e.preventDefault();
@@ -87,4 +139,10 @@ async function start() {
     move=e.timeStamp;point(e);
   };
 }
-start().catch(fail);
+start().catch(error => {
+  if (failed) return;
+  const reason = error instanceof RangeError
+    ? "The emulator needs about 2.3 GiB of address space. Close other tabs and retry."
+    : error.message === "Failed to fetch" ? "The download was interrupted. Check your connection and retry." : error;
+  fail(reason);
+});

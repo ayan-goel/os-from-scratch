@@ -45,7 +45,7 @@ function locate(memory, layout) {
   return 0;
 }
 
-export async function launch(canvas, status, disk, serial) {
+export async function launch(canvas, status, disk, serial, fail) {
   const db = await storage().catch(() => null);
   const saved = db && await transaction(db);
   if (saved && saved.length !== diskSize) throw Error("Local volume has an unexpected size");
@@ -80,7 +80,7 @@ export async function launch(canvas, status, disk, serial) {
     onRuntimeInitialized() {
       config.TTY.stream_ops.poll = () => 4;
     },
-    onAbort(reason) { status("Emulator stopped. " + reason); }
+    onAbort() { fail("QEMU stopped. Try restarting in a 64-bit desktop browser."); }
   };
   const instance = await boot(config);
   const fs = instance.summitFS;
@@ -142,7 +142,7 @@ export async function launch(canvas, status, disk, serial) {
       if (log.includes("PANIC") || (!offset && performance.now()-start>60000)) {
         clearInterval(monitor);
         const reason = log.includes("PANIC") ? "Kernel stopped" : "Boot timed out";
-        status(reason);
+        fail(reason + ". Open Console for the kernel log.");
         reject(Error(reason));
       }
       sync().catch(() => disk("Save failed"));
