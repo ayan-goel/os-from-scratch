@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 
 @contextmanager
-def machine(*extra, system="build/system.img"):
+def machine(*extra, faults=False, system="build/system.img"):
     args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-nic", "none",
             "-cpu", "cortex-a72", "-accel", "tcg", "-m", "256M", "-display", "none",
             "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf",
@@ -29,7 +29,7 @@ def machine(*extra, system="build/system.img"):
                 chunk = os.read(vm.stdout.fileno(), 8192)
                 assert chunk, data
                 data += chunk
-                assert b"PANIC" not in data and b"EL0 fault" not in data, data
+                assert b"PANIC" not in data and (faults or b"EL0 fault" not in data), data
             output, data = data.split(pattern.encode(), 1)
             return output
 

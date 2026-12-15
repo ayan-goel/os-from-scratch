@@ -1,4 +1,5 @@
 #include "board.h"
+#include "space.h"
 
 #define PL011 0x09000000
 void uart_putc(char c) {
@@ -40,25 +41,13 @@ void fatal(void) {
 // A 39-bit VA with 4 KiB granules starts at level 1. Only the private
 // third GiB has EL0 permissions. Device memory must never be speculated.
 static uint64_t root[512] __attribute__((aligned(4096)));
-static uint64_t middle[512] __attribute__((aligned(4096)));
-static uint64_t leaf[512] __attribute__((aligned(4096)));
 #define NORMAL 0x704UL
 #define PXN (1UL << 53)
 #define UXN (1UL << 54)
-void map_user(void *base, const uint8_t *perm) {
-    memset(leaf, 0, sizeof leaf);
-    __asm__ volatile("dsb ishst; tlbi vmalle1; dsb ish; isb" ::: "memory");
-    for (int i = 0; i < 512; i++)
-        if (perm[i])
-            leaf[i] = ((uintptr_t)base + i * 4096) | NORMAL | PXN |
-                      (perm[i] == 5 ? 0xc3 : UXN | 0x43);
-    __asm__ volatile("dsb ishst; isb" ::: "memory");
-}
 static void mmu(void) {
     root[0] = 0x401 | PXN | UXN;
     root[1] = 0x40000001 | NORMAL | UXN;
-    root[2] = (uintptr_t)middle | 3;
-    middle[0] = (uintptr_t)leaf | 3;
+    spaces_boot(root);
     WRITE(mair_el1, 0xff00);
     WRITE(tcr_el1, 25 | (3 << 12) | (1 << 10) | (1 << 8) | (1 << 23));
     WRITE(ttbr0_el1, root);

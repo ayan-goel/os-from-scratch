@@ -1,0 +1,56 @@
+#include "space.h"
+#include "memory.h"
+#include "proc.h"
+#define NORMAL 0x704UL
+#define PXN (1UL << 53)
+#define UXN (1UL << 54)
+#define FRAME 0xfffff000UL
+static uint64_t aliases[512] __attribute__((aligned(4096)));
+static uint64_t *kernel;
+void spaces_boot(uint64_t *root) {
+    kernel = root;
+    root[3] = (uintptr_t)aliases | 3;
+}
+void space_sync(void) {
+    __asm__ volatile("dsb ishst; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+}
+void space_init(Space *s, int id) {
+    // The supervisor-only aliases let copyout complete wait() in a different
+    // process without changing the syscall handler's translation context.
+    memset(s, 0, sizeof *s);
+    s->text = (unsigned char *)(0xc0000000UL + id * USER_SIZE);
+    s->root[0] = kernel[0];
+    s->root[1] = kernel[1];
+    s->root[3] = kernel[3];
+    s->root[2] = (uintptr_t)s->middle | 3;
+    s->middle[0] = (uintptr_t)s->user | 3;
+    aliases[id] = (uintptr_t)s->alias | 3;
+}
+void space_activate(Space *s) {
+    WRITE(ttbr0_el1, s ? s->root : kernel);
+    __asm__ volatile("isb; tlbi vmalle1; dsb ish; isb" ::: "memory");
+}
+void space_page(Space *s, int page, unsigned perm) {
+    if (s->alias[page]) {
+        page_drop((void *)(s->alias[page] & FRAME));
+        s->alias[page] = s->user[page] = 0;
+    }
+    s->layout.perm[page] = perm;
+    if (!perm)
+        return;
+    void *frame = page_alloc();
+    // At most 64 spaces of 2 MiB fit in 256 MiB RAM, checked during boot.
+    KASSERT(frame, "frame reservation");
+    memset(frame, 0, PAGE);
+    s->alias[page] = (uintptr_t)frame | NORMAL | PXN | UXN | 3;
+    s->user[page] = (uintptr_t)frame | NORMAL | PXN | (perm == R_X ? 0xc3 : UXN | 0x43);
+}
+void space_destroy(Space *s) {
+    if (!s->text)
+        return;
+    for (int i = 0; i < 512; i++)
+        if (s->alias[i])
+            space_page(s, i, 0);
+    s->text = NULL;
+    space_sync();
+}

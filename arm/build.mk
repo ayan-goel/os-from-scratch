@@ -44,6 +44,7 @@ test: arm
 	python3 tests/image.py
 	python3 tests/loader.py
 	python3 tests/programs.py
+	python3 tests/memory.py
 	python3 tests/boot.py
 	python3 tests/bench.py
 	python3 tests/desktop.py
@@ -73,7 +74,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 
 CLIENTS := terminal editor files tasks snake
 TOOLS := libtest cksum fstest fs
-PROGRAMS := $(USER_PROGS) zero abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
+PROGRAMS := $(USER_PROGS) zero protect abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o

@@ -1,4 +1,3 @@
-#include "memory.h"
 #include "abi.h"
 #include "bench.h"
 #include "board.h"
@@ -6,10 +5,12 @@
 #include "files.h"
 #include "fs.h"
 #include "io.h"
+#include "memory.h"
 #include "proc.h"
 #include "sched.h"
 #include "server.h"
 #include "shell.h"
+#include "space.h"
 #include "store.h"
 
 #include "trace.h"
@@ -23,8 +24,7 @@ typedef struct {
 _Static_assert(sizeof(Frame) == 272, "boot.S return layout");
 extern int enter(Frame *);
 typedef struct {
-    uint8_t text[USER_SIZE];
-    Layout layout;
+    Space vm;
     Frame regs;
     Command args;
     int waiting;
@@ -60,19 +60,23 @@ static void sync_code(Image *im) {
     // EL1 writes through a different alias than EL0 fetches. Clean to
     // the point of unification before invalidating stale instruction lines.
     unsigned step = 4u << ((READ(ctr_el0) >> 16) & 15);
-    for (unsigned i = 0; i < im->layout.end; i += step)
-        __asm__ volatile("dc cvau, %0" ::"r"(&im->text[i]) : "memory");
+    for (unsigned i = 0; i < im->vm.layout.end; i += step)
+        if (im->vm.layout.perm[i / PAGE] == R_X)
+            __asm__ volatile("dc cvau, %0" ::"r"(&im->vm.text[i]) : "memory");
     __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
 }
 static void load(proc_t *p, const void *data, const Layout *l, const char *name) {
     Image *im = image(p);
-    im->layout = *l;
+    space_destroy(&im->vm);
+    space_init(&im->vm, p - proc_table);
+    im->vm.layout = *l;
     im->brk = USER_TEXT_BASE + l->end;
     im->waiting = 0;
     for (int i = 0; i < 512; i++)
         if (l->perm[i])
-            memset(im->text + i * PAGE, 0, PAGE);
-    copy_elf(data, im->text);
+            space_page(&im->vm, i, l->perm[i]);
+    space_sync();
+    copy_elf(data, im->vm.text);
     im->regs = (Frame){.sp = STACK + 4096, .pc = l->entry};
     int i = 0;
     for (; i < 15 && name[i]; i++)
@@ -98,9 +102,9 @@ static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
     if (off >= USER_SIZE || len > USER_SIZE - off)
         return NULL;
     for (unsigned i = off / PAGE; i < (off + len + PAGE - 1) / PAGE; i++)
-        if (!im->layout.perm[i] || (write && im->layout.perm[i] != RW_))
+        if (!im->vm.layout.perm[i] || (write && im->vm.layout.perm[i] != RW_))
             return NULL;
-    return im->text + off;
+    return im->vm.text + off;
 }
 
 void *user_range(proc_t *p, uint64_t va, uint64_t n, int write) {
@@ -143,6 +147,7 @@ static void reap(void) {
         if (p->state != ZOMBIE)
             continue;
         files_exit(p);
+        space_destroy(&image(p)->vm);
         for (int j = 0; j < NPROC; j++)
             if (proc_table[j].parent == p)
                 proc_table[j].parent = NULL;
@@ -170,7 +175,7 @@ static long resize(Image *im, uint64_t *a) {
     if (a[8] == SYS_BRK) {
         if (!addr)
             return im->brk;
-        if (addr < USER_TEXT_BASE + im->layout.end || addr > USER_TEXT_BASE + ARENA * PAGE)
+        if (addr < USER_TEXT_BASE + im->vm.layout.end || addr > USER_TEXT_BASE + ARENA * PAGE)
             return -1;
         lo = (im->brk - USER_TEXT_BASE + PAGE - 1) / PAGE;
         hi = (addr - USER_TEXT_BASE + PAGE - 1) / PAGE;
@@ -196,7 +201,7 @@ static long resize(Image *im, uint64_t *a) {
             if (lo + n > LIMIT)
                 return -1;
             unsigned i = 0;
-            while (i < n && !!im->layout.perm[lo + i] == release)
+            while (i < n && !!im->vm.layout.perm[lo + i] == release)
                 i++;
             if (i == n)
                 break;
@@ -205,12 +210,9 @@ static long resize(Image *im, uint64_t *a) {
         }
         hi = lo + n;
     }
-    for (unsigned i = lo; i < hi; i++) {
-        im->layout.perm[i] = release ? 0 : RW_;
-        if (!release)
-            memset(im->text + i * PAGE, 0, PAGE);
-    }
-    map_user(im->text, im->layout.perm);
+    for (unsigned i = lo; i < hi; i++)
+        space_page(&im->vm, i, release ? 0 : RW_);
+    space_sync();
     return a[8] == SYS_MMAP ? (long)(USER_TEXT_BASE + lo * PAGE) : 0;
 }
 static void syscall(proc_t *p) {
@@ -287,7 +289,20 @@ static void syscall(proc_t *p) {
         if (!child)
             break;
         files_fork(p, child);
-        *image(child) = *im;
+        Image *dest = image(child);
+        dest->regs = im->regs;
+        dest->brk = im->brk;
+        dest->waiting = 0;
+        dest->args = im->args;
+        space_init(&dest->vm, child - proc_table);
+        dest->vm.layout = im->vm.layout;
+        for (int i = 0; i < 512; i++)
+            if (im->vm.layout.perm[i])
+                space_page(&dest->vm, i, im->vm.layout.perm[i]);
+        space_sync();
+        for (int i = 0; i < 512; i++)
+            if (im->vm.layout.perm[i])
+                memcpy(dest->vm.text + i * PAGE, im->vm.text + i * PAGE, PAGE);
         sync_code(image(child));
         image(child)->regs.x[0] = 0;
         memcpy(child->name, p->name, sizeof p->name);
@@ -309,7 +324,6 @@ static void syscall(proc_t *p) {
             if (!bin || bin->type != FT_BINARY || !plan_elf(bin->data, bin->size, &layout))
                 break;
             load(p, bin->data, &layout, name);
-            map_user(im->text, im->layout.perm);
             return;
         }
         break;
@@ -386,8 +400,6 @@ static void dispatch(void) {
     if (!current->first_run_tick)
         current->first_run_tick = ticks;
     trace_emit(EV_RUN, current->pid);
-    Image *im = image(current);
-    map_user(im->text, im->layout.perm);
 }
 static char line[80];
 void console_key(int c) {
@@ -432,6 +444,7 @@ void boot(void) {
     uart_puts("ARM64 EL1 online\n");
     board_init();
     memory_init();
+    KASSERT(free_pages() >= NPROC * 512, "user frame budget");
     io_init();
     fs_init();
     KASSERT(!translate(images, 0x40080000, 1, 0) && !translate(images, STACK + 4095, 4, 1),
@@ -449,7 +462,10 @@ void boot(void) {
         if (!current)
             dispatch();
         if (current) {
-            if (!enter(&image(current)->regs)) {
+            space_activate(&image(current)->vm);
+            int interrupt = enter(&image(current)->regs);
+            space_activate(NULL);
+            if (!interrupt) {
                 if ((READ(esr_el1) >> 26) == 0x15)
                     syscall(current);
                 else {

@@ -16,6 +16,5 @@ void *memcpy(void *, const void *, uint64_t);
 uint64_t millis(void);
 void board_init(void);
 int timer_irq(void);
-void map_user(void *base, const uint8_t *perm);
 void console_key(int c);
 int run_program(const char *name,const char *args);
