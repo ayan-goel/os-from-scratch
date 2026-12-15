@@ -7,7 +7,7 @@ from disk import drive
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "disk.img")
-        path.write_bytes(bytes(32768))
+        path.write_bytes(bytes(2 << 20))
         with desktop(*drive(path)) as ui:
             ui.click(447, 21)
             settle(ui)

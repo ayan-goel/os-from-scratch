@@ -17,7 +17,7 @@ for old in folder.glob("[0-9][0-9].png"):
     old.unlink()
 with tempfile.TemporaryDirectory() as tmp:
     disk = Path(tmp, "demo.img")
-    disk.write_bytes(bytes(32768))
+    disk.write_bytes(bytes(2 << 20))
     with desktop(*drive(disk)) as ui:
         frame(ui)
         ui.type("run spin 2\n")

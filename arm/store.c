@@ -1,20 +1,22 @@
 #include "store.h"
+#include "abi.h"
 #include "virtio.h"
 
-// Each slot owns two four-sector records. Write the older one and flush
+// Each slot owns two 32-sector records. Write the older one and flush
 // before publishing its inode. A torn update leaves the previous copy intact.
 typedef struct {
-    uint32_t magic, seq, size;
+    uint32_t magic, seq, size, parent, mode, mtime;
     char name[32];
-    uint8_t text[MAX_TEXT];
+    uint32_t reserved;
+    uint8_t text[16320];
     uint32_t check;
 } Record;
-_Static_assert(sizeof(Record) == 2048, "disk layout changed");
-#define MAGIC 0x31544d53
+_Static_assert(sizeof(Record) == 16384, "disk layout changed");
+#define MAGIC 0x32544d53
 #define FLUSH (1 << 9)
 static Queue disk;
-static Record live[SLOTS], staging;
-inode_t documents[SLOTS];
+static Record live[INODES], staging;
+inode_t documents[INODES];
 static const char *failure = "No writable disk";
 const char *disk_error(void) {
     return failure;
@@ -80,15 +82,15 @@ static void publish(int i) {
 static int mount_at(uintptr_t port) {
     REG(port + 0x14) = 0;
     uint32_t offered = REG(port + 0x10);
-    // Require a dedicated 32 KiB image and explicit flush support. Never
+    // Require a dedicated 2 MiB image and explicit flush support. Never
     // initialize an unrelated drive or acknowledge a volatile write as saved.
-    if ((offered & (FLUSH | 32)) != FLUSH || REG(port + 0x100) != SLOTS * 8 ||
+    if ((offered & (FLUSH | 32)) != FLUSH || REG(port + 0x100) != INODES * 64 ||
         REG(port + 0x104) || !queue_open(&disk, port, FLUSH))
         return 0;
     failure = "Disk read failed";
-    for (int i = 0; i < SLOTS; i++) {
+    for (int i = 0; i < INODES; i++) {
         Record *r = &live[i];
-        if (!request(0, i * 8, r) || !request(0, i * 8 + 4, &staging))
+        if (!request(0, i * 64, r) || !request(0, i * 64 + 32, &staging))
             return 0;
         if (blank(r) && blank(&staging))
             continue;
@@ -133,7 +135,7 @@ const char *save(const char *name, const char *text, unsigned length) {
         if (same(name, ramfs[i].name))
             return "Read-only system file";
     int slot = -1;
-    for (int i = 0; i < SLOTS; i++) {
+    for (int i = 0; i < INODES; i++) {
         if (!documents[i].name) {
             if (slot < 0)
                 slot = i;
@@ -147,12 +149,16 @@ const char *save(const char *name, const char *text, unsigned length) {
     uint32_t seq = live[slot].seq + 1;
     if (!seq)
         return "Revision limit reached";
-    staging = (Record){.magic = MAGIC, .seq = seq, .size = length};
+    staging = (Record){.magic = MAGIC,
+                       .seq = seq,
+                       .size = length,
+                       .mode = MODE_FILE | 0644,
+                       .mtime = REG(0x09010000)};
     for (int i = 0; name[i]; i++)
         staging.name[i] = name[i];
     memcpy(staging.text, text, length);
     staging.check = checksum(&staging);
-    if (!request(1, slot * 8 + 4 * (seq & 1), &staging) || !request(4, 0, NULL)) {
+    if (!request(1, slot * 64 + 32 * (seq & 1), &staging) || !request(4, 0, NULL)) {
         failure = "Write failed. Restart to retry";
         return failure;
     }

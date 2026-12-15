@@ -31,13 +31,13 @@ endif
 VCPU = $(if $(filter hvf,$(ACCEL)),host,cortex-a72)
 DESKTOP_DEVICES := -device ramfb \
         -device virtio-keyboard-device -device virtio-tablet-device \
-        -drive file=summit.img,format=raw,if=none,id=notes -device virtio-blk-device,drive=notes
+        -drive file=summit-data.img,format=raw,if=none,id=notes -device virtio-blk-device,drive=notes
 
 # Exclusive creation protects the disk if two launchers race on first boot.
-summit.img:
-	python3 -c 'with open("summit.img","xb") as disk: disk.truncate(32768)'
+summit-data.img:
+	python3 tools/mkfs.py $@ --import-v1 summit.img
 
-run: arm summit.img
+run: arm summit-data.img
 	$(ARM_QEMU) -name Summit -accel $(ACCEL) -cpu $(VCPU) \
 	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES)
 test: arm
@@ -48,6 +48,7 @@ test: arm
 	python3 tests/bench.py
 	python3 tests/desktop.py
 	python3 tests/disk.py
+	python3 tests/format_disk.py
 	python3 tests/notes.py
 	python3 tests/tasks.py
 	python3 tests/snake.py

@@ -16,7 +16,7 @@ def boot(path):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "disk.img")
-        path.write_bytes(bytes(32768))
+        path.write_bytes(bytes(2 << 20))
         with boot(path) as run:
             run("Read-only system file", "write spin test")
             run("Use 1-31", "write a/b test")
@@ -30,7 +30,7 @@ if __name__ == "__main__":
         path.write_bytes(damaged)
         with boot(path) as run:
             run("first", "cat note")
-        damaged[2048+44] ^= 1
+        damaged[16384+44] ^= 1
         path.write_bytes(damaged)
         with boot(path) as run:
             run("Invalid disk record", "write note lost")

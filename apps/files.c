@@ -1,7 +1,7 @@
 #include "client.h"
 #include "store.h"
 static DocList list;
-inode_t documents[SLOTS];
+inode_t documents[INODES];
 static void refresh(void) {
     invoke(SYS_DOCS, (long)&list, 0, 0);
     for (int i = 0; i < SLOTS; i++) {
