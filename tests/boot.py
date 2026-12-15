@@ -51,14 +51,17 @@ if __name__ == "__main__":
         log = run("init: all children done", "run init")
         assert log.count(b"init: reaped") == 3 and b"hello from pid" in log
         run("spawned pid 5", "run spin 2")
-        for policy in ("mlfq", "v1", "v2", "bandit", "rr"):
+        for pid, policy in enumerate(("mlfq", "v1", "v2", "bandit", "rr"), 7):
             name = "round-robin" if policy == "rr" else policy
             run("sched: switched to " + name, "sched " + policy)
             run("trace: cleared", "trace clear")
-            # Do not assume serial input takes enough ticks to exhaust an MLFQ
-            # slice. On one CPU a new ELF can only run after a spin preemption.
-            run("round 0x0000000000000002", "run hello")
-            run("ev=PREEMPT", "trace 32")
+            # A yielding hello can finish in the tick that clears the
+            # trace. Two ten-tick sleeps outlast every policy allotment,
+            # so the two spin workers must have crossed a timer boundary.
+            run(f"spawned pid {pid} (io_bound)", "run io_bound")
+            run("round=0x0000000000000002")
+            run("ev=PREEMPT", "trace 64")
+            run(f"killed pid {pid}", f"kill {pid}")
         run("quantum: set to 2 ms", "quantum 2")
         run("killed pid 5", "kill 5")
         run("killed pid 6", "kill 6")
