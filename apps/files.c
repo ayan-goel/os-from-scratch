@@ -7,17 +7,27 @@ static char path[PATH_LIMIT] = "/", input[32];
 static const char *status = "Click a name to open. Use arrows to select.";
 static enum { BROWSE, FOLDER, RENAME, REMOVE } mode;
 static void refresh(void) {
+    // A terminal command can remove a row while a confirmation is open.
+    // Do not let the next inode in the list inherit that selection.
+    unsigned prior = selected >= 0 ? entries[selected].ino : 0;
+    unsigned version = selected >= 0 ? entries[selected].version : 0;
     count = 0;
     int fd = open(".", O_DIRECTORY);
     if (fd < 0) {
+        selected = -1;
+        mode = BROWSE;
         status = "Cannot read folder";
         return;
     }
     while (count < 64 && readdir(fd, entries + count) > 0)
         count++;
     close(fd);
-    if (selected >= count)
+    if (selected >= 0 && (selected >= count || entries[selected].ino != prior ||
+                          entries[selected].version != version)) {
         selected = -1;
+        mode = BROWSE;
+        status = "Folder changed. Select an item again.";
+    }
     if (first >= count)
         first = 0;
     getcwd(path);
@@ -73,7 +83,10 @@ static void action(Action a) {
     }
     if (c == UP || c == DOWN) {
         if (count) {
-            selected = (selected + (c == UP ? count - 1 : 1)) % count;
+            if (selected < 0)
+                selected = c == UP ? count - 1 : 0;
+            else
+                selected = (selected + (c == UP ? count - 1 : 1)) % count;
             if (selected < first || selected >= first + 7)
                 first = selected / 7 * 7;
         }

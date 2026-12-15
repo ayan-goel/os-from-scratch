@@ -75,3 +75,24 @@ if __name__ == "__main__":
             settle(ui)
             ui.expect("not found","cat work/nested/renamed")
     print("PASS nested GUI and shell operations")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "selection.img")
+        path.write_bytes(bytes(2 << 20))
+        with desktop(*drive(path)) as ui:
+            ui.expect("Saved", "write a first")
+            ui.expect("Saved", "write b second")
+            ui.click(340, 20)
+            settle(ui)
+            ui.press("up")
+            settle(ui)
+            assert ui.pixel(790, 310) == 0xD7DBFF
+            ui.click(630, 275)
+            settle(ui)
+            ui.click(870, 490)
+            settle(ui)
+            ui.expect("rm OK", "rm a")
+            ui.press("ret")
+            settle(ui)
+            ui.expect("second", "cat b")
+    print("PASS Files selection and stale delete confirmation")
