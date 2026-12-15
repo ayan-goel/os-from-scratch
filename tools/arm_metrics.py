@@ -30,7 +30,7 @@ def adaptation(records):
     return index, durations
 
 
-def measure(log, policy, job):
+def measure(log, policy, job, cpus=1):
     if f"BENCH policy={policy} workload={job} quantum_ms=10\n" not in log:
         raise ValueError("wrong benchmark identity or quantum")
     if not log.endswith("BENCH END\n") or "EL0 fault" in log or "PANIC" in log:
@@ -50,10 +50,21 @@ def measure(log, policy, job):
     # Trace records include global boosts and bookkeeping. Check that the
     # subset of RUN events independently agrees with successful picks.
     live = set()
-    running = None
-    total_ticks = 0
+    cores = [tuple(map(int, match)) for match in re.findall(
+        r"^CORE id=(\d+) calls=(\d+) cycles=(\d+) hits=(\d+) hit_cycles=(\d+)$", log, re.M)]
+    tags = [tuple(map(int, match)) for match in re.findall(
+        r"^TRACE .* cpu=(\d+) local=(\d+)$", log, re.M)]
+    if [c[0] for c in cores] != list(range(cpus)) or len(tags) != events:
+        raise ValueError("missing CPU evidence")
+    if [sum(c[k] for c in cores) for k in range(1,5)] != [calls,cycles,hits,hit_cycles]:
+        raise ValueError("per-CPU PMU mismatch")
+    running, starts = {}, {}
+    per_cpu = [0]*cpus
+    total_ticks = peak = 0
     previous = records[0][0]
-    for tick, pid, event in records:
+    for (tick,pid,event),(cpu,local) in zip(records,tags):
+        if cpu >= cpus:
+            raise ValueError("event on offline core")
         if tick < previous or event not in EVENT_NAMES:
             raise ValueError("invalid trace event")
         previous = tick
@@ -62,14 +73,16 @@ def measure(log, policy, job):
                 raise ValueError("duplicate spawn")
             live.add(pid)
         elif event == "RUN":
-            if pid not in live or running is not None:
+            if pid not in live or cpu in running or pid in running.values():
                 raise ValueError("invalid dispatch")
-            running, start = pid, tick
+            running[cpu], starts[cpu] = pid, local
+            peak = max(peak,len(running))
+            per_cpu[cpu] += 1
         elif event in ("PREEMPT", "YIELD", "SLEEP", "EXIT"):
-            if running != pid:
+            if running.get(cpu) != pid or local < starts[cpu]:
                 raise ValueError("unpaired burst")
-            total_ticks += tick - start
-            running = None
+            total_ticks += local - starts[cpu]
+            del running[cpu]
             if event == "EXIT":
                 live.remove(pid)
 
@@ -77,11 +90,13 @@ def measure(log, policy, job):
         return sum(e == event for _, _, e in records)
 
     expected = {"concurrent": 2, "forker": 5}.get(job, 1)
+    if per_cpu != [c[3] for c in cores] or running:
+        raise ValueError("successful picks disagree with per-CPU RUN events")
     if live or count("EXIT") != expected or hits != count("RUN"):
         raise ValueError("incomplete process set or inconsistent RUN count")
     if records[-1][0] - records[0][0] != elapsed:
         raise ValueError("elapsed tick mismatch")
-    base = dict(events=events, dispatches=hits, preempts=count("PREEMPT"),
+    base = dict(cpus=cpus,peak=peak,per_cpu=per_cpu,events=events, dispatches=hits, preempts=count("PREEMPT"),
                 sleeps=count("SLEEP"), demotions=count("DEMOTE"), boosts=count("BOOST"),
                 run_ticks=total_ticks, elapsed_ticks=elapsed, calls=calls, cycles=cycles,
                 hit_cycles=hit_cycles, cycles_per_call=cycles/calls, cycles_per_hit=hit_cycles/hits)
@@ -104,18 +119,15 @@ def read_samples(path=None):
             group = []
             for trial in range(1, 4):
                 log = data["logs"][f"{policy}_{job}_{trial}.log"]
-                row = measure(log, policy, job)
+                row = measure(log, policy, job, data["info"]["cpus"])
                 trials.append(dict(policy=policy, workload=job, trial=trial, **row))
                 group.append(row)
-            # icount fixes guest time. Require identical event metrics across
-            # reboots. Use median cost to resist a single timing outlier.
-            result = group[0].copy()
-            for key in result:
-                values = [r[key] for r in group]
-                if key in ("cycles", "hit_cycles", "cycles_per_call", "cycles_per_hit"):
-                    result[key] = median(values)
-                elif values.count(values[0]) != 3:
-                    raise ValueError((job, policy, key, values))
+            # Keep one actual trial for count relationships. Choose the
+            # middle trace length, breaking ties by dispatches then duration.
+            # CPU phases may vary even with fixed instruction counting.
+            result = sorted(group, key=lambda r: (r["events"],r["dispatches"],r["elapsed_ticks"]))[1].copy()
+            for key in ("cycles_per_call","cycles_per_hit"):
+                result[key] = median(r[key] for r in group)
             rows[job, policy] = result
     return rows, trials, data["info"]
 

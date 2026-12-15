@@ -7,8 +7,20 @@
 #include "trace.h"
 
 int measuring;
-uint64_t pick_cycles, hit_cycles, pick_count, hit_count;
+static Sample stats[CORES];
 static uint64_t start_tick;
+Sample *bench_cpu(void) {
+    Sample *s = &stats[cpu_id()];
+    // The PMU is local to a CPU, so each core must enable it before
+    // taking its first pair of readings, even when the first pick misses.
+    if (!s->calls) {
+        WRITE(pmccfiltr_el0, 0);
+        WRITE(pmcr_el0, (1 << 6) | 5);
+        WRITE(pmcntenset_el0, 1UL << 31);
+        __asm__ volatile("isb");
+    }
+    return s;
+}
 static int occupied(void) {
     for (int i = 0; i < NPROC; i++)
         if (proc_table[i].state != UNUSED)
@@ -35,10 +47,6 @@ void bench_start(const char *policy, const char *workload) {
         uart_puts("BENCH ERROR PMU unavailable\n");
         return;
     }
-    WRITE(pmccfiltr_el0, 0);
-    WRITE(pmcr_el0, (1 << 6) | 5);
-    WRITE(pmcntenset_el0, 1UL << 31);
-    __asm__ volatile("isb");
     active_sched = p;
     p->on_activate();
     trace_reset();
@@ -67,6 +75,20 @@ void bench_check(void) {
     uint64_t events = trace_total(NULL, NULL);
     char dump[] = "trace 1024";
     shell_exec_command(dump);
+    uint64_t pick_count = 0, hit_count = 0, pick_cycles = 0, hit_cycles = 0;
+    for (unsigned i = 0; i < cpu_count; i++) {
+        Sample *s = stats + i;
+        field("CORE id=", i);
+        field(" calls=", s->calls);
+        field(" cycles=", s->cycles);
+        field(" hits=", s->hits);
+        field(" hit_cycles=", s->hit_cycles);
+        uart_putc('\n');
+        pick_count += s->calls;
+        hit_count += s->hits;
+        pick_cycles += s->cycles;
+        hit_cycles += s->hit_cycles;
+    }
     uart_puts("PMU");
     field(" calls=", pick_count);
     field(" cycles=", pick_cycles);

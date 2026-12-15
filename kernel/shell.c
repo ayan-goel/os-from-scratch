@@ -431,6 +431,12 @@ static void cmd_trace(const char *arg) {
         uart_hex_fixed((uint64_t)e.pid, 2);
         uart_puts(" ev=");
         uart_puts(ev_name(e.type));
+#ifdef __aarch64__
+        uart_puts(" cpu=");
+        uart_putdec(e.cpu);
+        uart_puts(" local=");
+        uart_putdec(e.local_tick);
+#endif
         uart_putc('\n');
     }
 

@@ -14,6 +14,9 @@
  */
 
 #include "trace.h"
+#ifdef __aarch64__
+#include "smp.h"
+#endif
 
 extern volatile uint64_t ticks;   /* defined in trap.c */
 
@@ -25,7 +28,12 @@ void trace_emit(trace_event_type_t type, int pid) {
     e->tick = (uint32_t)ticks;
     e->type = (uint8_t)type;
     e->pid  = (uint8_t)pid;
+#ifdef __aarch64__
+    e->cpu = cpu_id();
+    e->local_tick = cpu_ticks[e->cpu];
+#else
     e->_pad = 0;
+#endif
     next_idx++;
 }
 

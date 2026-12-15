@@ -397,16 +397,17 @@ static void dispatch(void) {
         int k = sched_policy_index(active_sched);
         uint64_t start = READ(cntvct_el0);
         if (measuring) {
+            Sample *stats = bench_cpu();
             uint64_t before = sample_cycles();
             current = active_sched->pick_next();
             uint64_t cost = sample_cycles() - before;
             // Keep idle scans separate so sleep-heavy jobs cannot hide
             // the cost of a pick that actually dispatched a process.
-            pick_count++;
-            pick_cycles += cost;
+            stats->calls++;
+            stats->cycles += cost;
             if (current) {
-                hit_count++;
-                hit_cycles += cost;
+                stats->hits++;
+                stats->hit_cycles += cost;
             }
         } else {
             current = active_sched->pick_next();

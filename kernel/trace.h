@@ -32,7 +32,12 @@ typedef struct {
     uint32_t tick;    /* global tick counter snapshot */
     uint8_t  type;    /* trace_event_type_t */
     uint8_t  pid;     /* proc->pid, truncated to 8 bits */
-    uint16_t _pad;    /* reserved */
+#ifdef __aarch64__
+    uint8_t cpu, reserved;
+    uint32_t local_tick;
+#else
+    uint16_t _pad;
+#endif    /* reserved */
 } trace_event_t;
 
 /* 16 K entries × 8 bytes = 128 KB. Static array in .bss. */
