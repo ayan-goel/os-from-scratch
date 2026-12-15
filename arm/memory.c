@@ -5,7 +5,7 @@
 #define FRAMES 65536
 static uint16_t refs[FRAMES], available[FRAMES];
 static unsigned count, first;
-extern char __stack[];
+extern char __ram_start[];
 static unsigned index_of(void *p) {
     uintptr_t addr = (uintptr_t)p;
     KASSERT(addr >= RAM + first * PAGE && addr < RAM + FRAMES * PAGE && !(addr % PAGE),
@@ -81,7 +81,7 @@ void kfree(void *p) {
 }
 void memory_init(void) {
     // Everything up to the linker stack includes static queues and scanout.
-    first = ((uintptr_t)__stack - RAM + PAGE - 1) / PAGE;
+    first = ((uintptr_t)__ram_start - RAM + PAGE - 1) / PAGE;
     for (unsigned i = first; i < FRAMES; i++)
         available[count++] = i;
     unsigned total = count;

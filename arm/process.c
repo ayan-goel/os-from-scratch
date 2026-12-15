@@ -11,6 +11,7 @@
 #include "sched.h"
 #include "server.h"
 #include "shell.h"
+#include "smp.h"
 #include "space.h"
 #include "store.h"
 
@@ -451,6 +452,7 @@ void boot(void) {
     uart_puts("ARM64 EL1 online\n");
     board_init();
     memory_init();
+    start_cores();
     KASSERT(free_pages() >= NPROC * 512, "user frame budget");
     io_init();
     fs_init();

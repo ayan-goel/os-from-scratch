@@ -11,6 +11,8 @@ SECTIONS {
         __end = .;
         . += 65536;
         __stack = .;
+        . += 3 * 65536;
+        __ram_start = .;
     }
-    ASSERT(__stack < 0x50000000, "kernel exceeds virt RAM")
+    ASSERT(__ram_start < 0x50000000, "kernel exceeds virt RAM")
 }

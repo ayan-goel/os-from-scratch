@@ -15,7 +15,20 @@ _start:
     bl boot
     b .
 
-// Only EL0 runs with IRQs enabled. The single EL1 stack never nests.
+// PSCI passes the logical index in x0. Never clear shared BSS again.
+.global secondary_entry
+secondary_entry:
+    msr daifset, #15
+    ldr x1, =__stack
+    add x1, x1, x0, lsl #16
+    mov sp, x1
+    adr x0, vectors
+    msr vbar_el1, x0
+    isb
+    bl secondary
+    b .
+
+// Only EL0 runs with IRQs enabled. Each EL1 stack never nests.
 .balign 2048
 vectors:
 .rept 8

@@ -1,4 +1,5 @@
 #include "board.h"
+#include "smp.h"
 #include "space.h"
 
 #define PL011 0x09000000
@@ -45,9 +46,11 @@ static uint64_t root[512] __attribute__((aligned(4096)));
 #define PXN (1UL << 53)
 #define UXN (1UL << 54)
 static void mmu(void) {
-    root[0] = 0x401 | PXN | UXN;
-    root[1] = 0x40000001 | NORMAL | UXN;
-    spaces_boot(root);
+    if (!cpu_id()) {
+        root[0] = 0x401 | PXN | UXN;
+        root[1] = 0x40000001 | NORMAL | UXN;
+        spaces_boot(root);
+    }
     WRITE(mair_el1, 0xff00);
     WRITE(tcr_el1, 25 | (3 << 12) | (1 << 10) | (1 << 8) | (1 << 23));
     WRITE(ttbr0_el1, root);
@@ -67,14 +70,16 @@ static void arm_timer(void) {
 }
 void board_init(void) {
     mmu();
-    // GICv3 single redistributor on virt. PPI 27 is the virtual timer.
-    REG(0x080a0014) &= ~2u;
-    while (REG(0x080a0014) & 4) {
+    // virt places a redistributor and SGI frame at a 128 KiB stride per core.
+    unsigned offset = cpu_id() * 0x20000;
+    REG(0x080a0014 + offset) &= ~2u;
+    while (REG(0x080a0014 + offset) & 4) {
     }
-    REG(0x08000000) = 0x12;
-    REG(0x080b0080) = 0xffffffff;
-    REG(0x080b0418) = 0x80808080;
-    REG(0x080b0100) = 1 << 27;
+    if (!cpu_id())
+        REG(0x08000000) = 0x12;
+    REG(0x080b0080 + offset) = 0xffffffff;
+    REG(0x080b0418 + offset) = 0x80808080;
+    REG(0x080b0100 + offset) = 1 << 27;
     WRITE(icc_sre_el1, 1);
     __asm__ volatile("isb");
     WRITE(icc_pmr_el1, 255);
@@ -87,7 +92,9 @@ int timer_irq(void) {
         return 0;
     if (id == 27) {
         arm_timer();
-        ticks++;
+        cpu_ticks[cpu_id()]++;
+        if (!cpu_id())
+            ticks++;
     }
     WRITE(icc_eoir1_el1, id);
     return id == 27;

@@ -7,8 +7,8 @@ from contextlib import contextmanager
 
 
 @contextmanager
-def machine(*extra, faults=False, system="build/system.img"):
-    args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-nic", "none",
+def machine(*extra, cpus=1, faults=False, system="build/system.img"):
+    args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-smp", str(cpus), "-nic", "none",
             "-cpu", "cortex-a72", "-accel", "tcg", "-m", "256M", "-display", "none",
             "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf",
             "-global","virtio-mmio.force-legacy=false",

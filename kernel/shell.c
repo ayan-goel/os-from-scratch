@@ -23,6 +23,7 @@
 #ifdef __aarch64__
 #include "board.h"
 #include "bench.h"
+#include "smp.h"
 #include "store.h"
 #else
 #include "arch/riscv.h"
@@ -652,6 +653,7 @@ void shell_exec_command(char *line) {
         if(!run_program("fs",args))out_puts("Cannot start fs\n");
         return;
     }
+    if (str_eq(line,"cores")){smp_report();return;}
     if (str_eq(line, "bench")) {
         char *workload;
         split_arg(arg, &workload);
