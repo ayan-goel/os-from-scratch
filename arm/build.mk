@@ -56,6 +56,7 @@ test: arm
 	python3 tests/notes.py
 	python3 tests/tasks.py
 	python3 tests/snake.py
+	python3 tests/isolation.py
 demo: arm
 	python3 tests/demo.py
 

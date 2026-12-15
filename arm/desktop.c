@@ -225,3 +225,9 @@ void invalidate(void) {
 int display_online(void) {
     return online;
 }
+void forget_window(int app) {
+    if (drag == app)
+        drag = -1;
+    remove_window(app);
+    dirty = 1;
+}

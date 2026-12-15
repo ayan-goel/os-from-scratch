@@ -154,6 +154,7 @@ static void reap(void) {
         proc_t *p = proc_table + i;
         if (p->state != ZOMBIE)
             continue;
+        server_exit(p->pid);
         files_exit(p);
         space_destroy(&image(p)->vm);
         for (int j = 0; j < NPROC; j++)
@@ -511,6 +512,10 @@ void schedule_cpu(void) {
                     uart_puts("EL0 fault ");
                     uart_puthex64(READ(esr_el1));
                     uart_puthex64(READ(elr_el1));
+                    uart_putc('\n');
+                    out_puts("Process fault in ");
+                    out_puts(current->name);
+                    out_puts(". Reopen from the taskbar.\n");
                     current->exit_status = -1;
                     current->state = ZOMBIE;
                     trace_emit(EV_EXIT, current->pid);

@@ -22,3 +22,4 @@ void wallpaper(void);
 void restore(void);
 int visible(int app);
 int display_online(void);
+void forget_window(int app);

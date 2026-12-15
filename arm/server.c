@@ -251,3 +251,21 @@ void server_close(int app) {
     kfree(c->events);
     c->events = NULL;
 }
+void server_exit(int pid) {
+    for (int app = 0; app < APPS; app++) {
+        Client *c = &clients[app];
+        // A close can race relaunch. Only the owner of this generation may
+        // free the replacement's mailbox or change the stacking order.
+        if (c->pid != pid)
+            continue;
+        forget_window(app);
+        kfree(c->events);
+        c->events = NULL;
+        c->pid = 0;
+        uart_puts("Window exited ");
+        uart_puts(names[app]);
+        uart_puts(" pid ");
+        uart_putdec(pid);
+        uart_putc('\n');
+    }
+}

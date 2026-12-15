@@ -38,6 +38,9 @@ static void place(void) {
     }
 }
 void snake_key(int c) {
+    // Ctrl-K deliberately faults in this EL0 client for the isolation demo.
+    if (c == 11)
+        *(volatile unsigned *)0x40080000UL = 1;
     if (!length)
         restart();
     if (c == 'r' || c == 'R') {

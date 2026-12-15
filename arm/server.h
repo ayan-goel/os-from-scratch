@@ -11,3 +11,4 @@ void invalidate(void);
 proc_t *server_ready(void);
 void server_close(int app);
 int launch_window(const char *name);
+void server_exit(int pid);
