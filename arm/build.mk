@@ -69,3 +69,11 @@ build/user/%_bin.o: build/user/%.o build/user/ulib.o arm/user.ld
 	cd build && $(LLVM)llvm-objcopy -I binary -O elf64-littleaarch64 -B aarch64 user/$*.bin user/$*_bin.o
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
+
+PROGRAMS := $(USER_PROGS)
+build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
+	@mkdir -p $(@D)
+	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o
+
+build/system.img: tools/mksystem.py arm/build.mk $(patsubst %,build/bin/%.elf,$(PROGRAMS))
+	python3 tools/mksystem.py $@ $(filter %.elf,$^)
