@@ -104,6 +104,10 @@ static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
     for (unsigned i = off / PAGE; i < (off + len + PAGE - 1) / PAGE; i++)
         if (!im->vm.layout.perm[i] || (write && im->vm.layout.perm[i] != RW_))
             return NULL;
+    // Resolve first touches before copyin/copyout so user-supplied lazy
+    // pointers cannot force a synchronous exception inside EL1.
+    for (unsigned i = off / PAGE; i < (off + len + PAGE - 1) / PAGE; i++)
+        space_touch(&im->vm, i, write);
     return im->vm.text + off;
 }
 
@@ -211,13 +215,20 @@ static long resize(Image *im, uint64_t *a) {
         hi = lo + n;
     }
     for (unsigned i = lo; i < hi; i++)
-        space_page(&im->vm, i, release ? 0 : RW_);
+        if (release)
+            space_page(&im->vm, i, 0);
+        else
+            im->vm.layout.perm[i] = RW_;
     space_sync();
     return a[8] == SYS_MMAP ? (long)(USER_TEXT_BASE + lo * PAGE) : 0;
 }
 static void syscall(proc_t *p) {
     Image *im = image(p);
     uint64_t *x = im->regs.x;
+    if (x[8] == SYS_MEMSTAT) {
+        x[0] = free_pages();
+        return;
+    }
     if (x[8] >= SYS_EVENT) {
         x[0] = window_service(p, x);
         return;
@@ -297,11 +308,11 @@ static void syscall(proc_t *p) {
         space_init(&dest->vm, child - proc_table);
         dest->vm.layout = im->vm.layout;
         for (int i = 0; i < 512; i++)
-            if (im->vm.layout.perm[i])
+            if (im->vm.alias[i])
                 space_page(&dest->vm, i, im->vm.layout.perm[i]);
         space_sync();
         for (int i = 0; i < 512; i++)
-            if (im->vm.layout.perm[i])
+            if (im->vm.alias[i])
                 memcpy(dest->vm.text + i * PAGE, im->vm.text + i * PAGE, PAGE);
         sync_code(image(child));
         image(child)->regs.x[0] = 0;
@@ -468,7 +479,11 @@ void boot(void) {
             if (!interrupt) {
                 if ((READ(esr_el1) >> 26) == 0x15)
                     syscall(current);
-                else {
+                else if (!((READ(esr_el1) >> 26) == 0x24 &&
+                           READ(far_el1) - USER_TEXT_BASE < USER_SIZE &&
+                           space_touch(&image(current)->vm,
+                                       (READ(far_el1) - USER_TEXT_BASE) / PAGE,
+                                       READ(esr_el1) & 64))) {
                     uart_puts("EL0 fault ");
                     uart_puthex64(READ(esr_el1));
                     uart_puthex64(READ(elr_el1));

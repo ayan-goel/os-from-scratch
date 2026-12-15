@@ -54,3 +54,13 @@ void space_destroy(Space *s) {
     s->text = NULL;
     space_sync();
 }
+int space_touch(Space *s, unsigned i, int write) {
+    if (i >= 512 || !s->layout.perm[i] || (write && s->layout.perm[i] != RW_))
+        return 0;
+    if (!s->alias[i]) {
+        space_page(s, i, s->layout.perm[i]);
+        space_sync();
+        return 1;
+    }
+    return 0;
+}

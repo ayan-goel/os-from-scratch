@@ -11,3 +11,4 @@ void space_activate(Space *space);
 void space_page(Space *space, int page, unsigned perm);
 void space_sync(void);
 void spaces_boot(uint64_t *root);
+int space_touch(Space *s,unsigned i,int write);

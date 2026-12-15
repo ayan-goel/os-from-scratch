@@ -8,7 +8,7 @@ enum {
     SYS_SAVE,
     SYS_SHOW,
     SYS_TASKS,
-    SYS_CLOCK
+    SYS_MEMSTAT
 };
 #define CW 550
 #define CH 380
