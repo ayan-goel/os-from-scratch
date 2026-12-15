@@ -69,10 +69,25 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
 
-PROGRAMS := $(USER_PROGS) zero
+CLIENTS := terminal
+PROGRAMS := $(USER_PROGS) zero $(CLIENTS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o
 
 build/system.img: tools/mksystem.py arm/build.mk $(patsubst %,build/bin/%.elf,$(PROGRAMS))
 	python3 tools/mksystem.py $@ $(filter %.elf,$^)
+
+GUI_LIB := build/apps/client.o build/apps/raster.o build/apps/widget.o build/apps/font.o build/arm/runtime.o
+$(patsubst %,build/bin/%.elf,$(CLIENTS)): build/bin/%.elf: build/apps/%.o $(GUI_LIB) arm/program.ld
+	@mkdir -p $(@D)
+	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $(filter %.o,$^)
+build/apps/%.o: apps/%.c
+	@mkdir -p $(@D)
+	$(ACC) -DCLIENT -c $< -o $@
+build/apps/raster.o build/apps/widget.o: build/apps/%.o: arm/%.c
+	@mkdir -p $(@D)
+	$(ACC) -DCLIENT -c $< -o $@
+build/apps/font.o: apps/font.S arm/font.raw
+	@mkdir -p $(@D)
+	$(ACC) -c $< -o $@

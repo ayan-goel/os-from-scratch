@@ -1,3 +1,4 @@
+#include "abi.h"
 #include "bench.h"
 #include "board.h"
 #include "draw.h"
@@ -5,10 +6,12 @@
 #include "io.h"
 #include "proc.h"
 #include "sched.h"
+#include "server.h"
 #include "shell.h"
 #include "store.h"
 #include "syscall.h"
 #include "trace.h"
+#include "virtio.h"
 
 #include "program.h"
 #define STACK (USER_TEXT_BASE + USER_SIZE - PAGE)
@@ -93,6 +96,9 @@ static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
     return im->text + off;
 }
 
+void *user_range(proc_t *p, uint64_t va, uint64_t n, int write) {
+    return translate(image(p), va, n, write);
+}
 static void wait_child(proc_t *p) {
     Image *im = image(p);
     uint64_t addr = im->regs.x[0];
@@ -149,6 +155,10 @@ static void reap(void) {
 static void syscall(proc_t *p) {
     Image *im = image(p);
     uint64_t *x = im->regs.x;
+    if (x[8] >= SYS_EVENT) {
+        x[0] = window_service(p, x);
+        return;
+    }
     switch (x[8]) {
     case SYS_EXIT:
         p->exit_status = x[0];
@@ -299,8 +309,8 @@ static void service(void) {
         // Serial form feed is a display fence for headless clients. Leave
         // keyboard focus, command history and document contents untouched.
         if (c == 12) {
-            desktop_refresh();
-            uart_puts("Scanout ready\n");
+            input_poll();
+            server_fence();
         } else
             console_key(c);
     }

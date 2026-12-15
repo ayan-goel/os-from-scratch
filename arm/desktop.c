@@ -1,3 +1,4 @@
+#include "server.h"
 #include "ui.h"
 #include "virtio.h"
 
@@ -25,6 +26,8 @@ static int remove_window(int app) {
     return 0;
 }
 void show(int app) {
+    if (app == TERMINAL && !server_launch(app))
+        return;
     remove_window(app);
     order[count++] = app;
     dirty = 1;
@@ -77,20 +80,6 @@ void key(int c) {
     if (count)
         type(focus(), c);
     dirty = 1;
-}
-void rounded(int x, int y, int w, int h, int r, Color c) {
-    box(x, y + r, w, h - 2 * r, c);
-    for (int j = 0; j < r; j++) {
-        int i = 0;
-        while ((r - i) * (r - i) + (r - j - 1) * (r - j - 1) > r * r)
-            i++;
-        box(x + i, y + j, w - 2 * i, 1, c);
-        box(x + i, y + h - j - 1, w - 2 * i, 1, c);
-    }
-}
-void button(int x, int y, int w, const char *label, int selected) {
-    rounded(x, y, w, 28, 7, selected ? ACCENT : 0xe7ebf4);
-    text(x + (w - width(label, UI)) / 2, y + 5, label, selected ? WHITE : INK, UI);
 }
 static void icon(int x, int y, int app) {
     Color c = windows[app].tint;
@@ -197,6 +186,7 @@ void desktop(void) {
     if (!online)
         return;
     input_poll();
+    server_poll(focus());
     uint64_t now = millis();
     if (now < next)
         return;
@@ -226,4 +216,8 @@ int visible(int app) {
         if (order[i] == app)
             return 1;
     return 0;
+}
+
+void invalidate(void) {
+    dirty = 1;
 }

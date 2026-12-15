@@ -32,3 +32,13 @@ int same(const char *a, const char *b) {
     }
     return *a == *b;
 }
+void *memset(void *dst, int v, uint64_t n) {
+    for (uint64_t i = 0; i < n; i++)
+        ((uint8_t *)dst)[i] = v;
+    return dst;
+}
+void *memcpy(void *dst, const void *src, uint64_t n) {
+    for (uint64_t i = 0; i < n; i++)
+        ((uint8_t *)dst)[i] = ((const uint8_t *)src)[i];
+    return dst;
+}

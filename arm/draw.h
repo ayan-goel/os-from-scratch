@@ -1,7 +1,13 @@
 #pragma once
 #include "board.h"
+#ifdef CLIENT
+#include "abi.h"
+#define W CW
+#define H CH
+#else
 #define W 1024
 #define H 768
+#endif
 typedef uint32_t Color;
 extern Color canvas[H][W];
 int display_init(void);
