@@ -3,6 +3,10 @@ __attribute__((section(".text.boot"))) void _start(void) {
     if (invoke(900, 0, 0, 0) != -1 || write(1, (void *)0x40080000, 1) != -1 ||
         write(1, (void *)0x801fffff, 4) != -1 || exec("absent") != -1)
         exit(2);
+    Messages m;
+    if (invoke(SYS_EVENT, (long)&m, 0, 0) != -1 || invoke(SYS_SHOW, (long)"test", 0, 0) != -1 ||
+        invoke(SYS_FRAME, (long)&m, 0, 0) != -1)
+        exit(9);
     long start = invoke(SYS_TIME, 0, 0, 0);
     int pid = fork();
     if (!pid) {

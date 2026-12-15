@@ -102,6 +102,13 @@ def windows(ui):
     assert ui.capture("opened") != closed and ui.pixel(680, 400) == 0x151B2D
     ui.type("ls\n")
     ui.expect("README")
+    for pid in range(4,7):
+        ui.click(720,237)
+        settle(ui)
+        ui.click(200,20)
+        ui.expect(f"Window terminal pid {pid}")
+        settle(ui)
+        assert ui.pixel(680,400)==0x151B2D
 
 
 if __name__ == "__main__":

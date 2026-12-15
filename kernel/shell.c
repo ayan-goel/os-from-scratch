@@ -24,6 +24,7 @@
 #include "board.h"
 #include "bench.h"
 #include "smp.h"
+#include "server.h"
 #include "store.h"
 #else
 #include "arch/riscv.h"
@@ -571,6 +572,9 @@ static void cmd_run(char *arg) {
         n = parsed;
     }
 
+#ifdef __aarch64__
+    if(launch_window(arg)) return;
+#endif
     const inode_t *bin = fs_lookup(arg);
     if (bin == NULL) {
         out_puts("run: ");
@@ -692,7 +696,7 @@ void shell_exec_command(char *line) {
     if (str_eq(line, "cycles"))  { cmd_cycles();      return; }
 
 #ifdef __aarch64__
-    if(run_program(line,arg))return;
+    if(launch_window(line)||run_program(line,arg))return;
 #endif
     out_puts("unknown command: ");
     out_puts(line);

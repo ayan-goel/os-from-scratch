@@ -7,7 +7,10 @@ uint64_t millis(void) {
 __attribute__((section(".text.boot"))) void _start(void) {
     Messages events;
     for (;;) {
-        if (invoke(SYS_EVENT, (long)&events, 0, 0) <= 0)
+        long result = invoke(SYS_EVENT, (long)&events, 0, 0);
+        if (result < 0)
+            invoke(SYS_EXIT, 1, 0, 0);
+        if (!result)
             continue;
         clock_ms = events.now;
         render(&events);

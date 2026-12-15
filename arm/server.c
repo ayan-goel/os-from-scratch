@@ -3,6 +3,7 @@
 #include "files.h"
 #include "fs.h"
 #include "io.h"
+#include "memory.h"
 #include "sched.h"
 #include "shell.h"
 #include "store.h"
@@ -10,7 +11,7 @@
 
 typedef struct {
     int pid, requested, busy;
-    Messages events;
+    Messages *events;
     Color pixels[CH][CW];
 } Client;
 static Client clients[APPS];
@@ -27,7 +28,14 @@ int server_launch(int app) {
         proc_t *p = proc_exec_static(file->data, file->size, USER_TEXT_BASE, names[app]);
         if (!p)
             return 0;
+        kfree(c->events);
         memset(c, 0, sizeof *c);
+        c->events = kmalloc(sizeof(Messages));
+        if (!c->events) {
+            terminate_proc(p);
+            return 0;
+        }
+        memset(c->events, 0, sizeof(Messages));
         c->pid = p->pid;
         uart_puts("Window ");
         uart_puts(p->name);
@@ -40,8 +48,12 @@ int server_launch(int app) {
 }
 void server_input(int app, int key, int x, int y) {
     Client *c = &clients[app];
-    if (c->events.count < 64)
-        c->events.queue[c->events.count++] = (Action){key, x, y};
+    if (!c->events)
+        return;
+    // Drop excess input rather than letting a stalled client grow the
+    // kernel queue or overwrite events belonging to another PID.
+    if (c->events->count < 64)
+        c->events->queue[c->events->count++] = (Action){key, x, y};
     c->requested = 1;
 }
 void server_paint(int app, int x, int y) {
@@ -73,9 +85,9 @@ void server_poll(int focus) {
     for (int i = 0; i < APPS; i++) {
         Client *c = &clients[i];
         proc_t *p = proc_find_by_pid(c->pid);
-        if (!p)
+        if (!p || !c->events)
             continue;
-        c->events.focused = focus == i;
+        c->events->focused = focus == i;
         if (c->requested && p->state == SLEEPING && p->wake_tick == ~0UL)
             p->state = RUNNABLE;
         pending |= c->requested || c->busy;
@@ -90,7 +102,7 @@ long window_service(proc_t *p, uint64_t *a) {
     int app = 0;
     while (app < APPS && clients[app].pid != p->pid)
         app++;
-    if (app == APPS)
+    if (app == APPS || !clients[app].events)
         return -1;
     Client *c = &clients[app];
     switch (a[8]) {
@@ -103,9 +115,9 @@ long window_service(proc_t *p, uint64_t *a) {
             p->wake_tick = ~0UL;
             return 0;
         }
-        c->events.now = millis();
-        *out = c->events;
-        c->events.count = 0;
+        c->events->now = millis();
+        *out = *c->events;
+        c->events->count = 0;
         c->requested = 0;
         c->busy = 1;
         return 1;
@@ -140,7 +152,9 @@ long window_service(proc_t *p, uint64_t *a) {
         if (app != FILES || !user_string(p, a[0], path, sizeof path))
             return -1;
         show(EDITOR);
-        memcpy(clients[EDITOR].events.path, path, strlen(path) + 1);
+        if (!clients[EDITOR].events)
+            return -1;
+        memcpy(clients[EDITOR].events->path, path, strlen(path) + 1);
         server_input(EDITOR, -1, a[1], 0);
         return 0;
     }
@@ -193,7 +207,7 @@ long window_service(proc_t *p, uint64_t *a) {
 // Reserve a bounded turn for queued UI work. A policy such as V2 can
 // otherwise leave a newly reclassified client behind continuous CPU jobs.
 proc_t *server_ready(void) {
-    static int cursor, consecutive;
+    static unsigned cursor, consecutive;
     if (consecutive >= APPS) {
         consecutive = 0;
         return NULL;
@@ -210,4 +224,30 @@ proc_t *server_ready(void) {
     }
     consecutive = 0;
     return NULL;
+}
+
+int launch_window(const char *name) {
+    for (int app = 0; app < APPS; app++)
+        if (same(name, names[app])) {
+            if (!display_online())
+                out_puts("GUI requires a display\n");
+            else
+                show(app);
+            return 1;
+        }
+    return 0;
+}
+void server_close(int app) {
+    // Keep an editor buffer available until the user explicitly discards or saves.
+    Client *c = clients + app;
+    if (app == EDITOR) {
+        server_input(app, -2, 0, 0);
+        return;
+    }
+    proc_t *p = proc_find_by_pid(c->pid);
+    if (p)
+        terminate_proc(p);
+    c->pid = 0;
+    kfree(c->events);
+    c->events = NULL;
 }

@@ -224,6 +224,11 @@ void render(Messages *batch) {
     }
     for (int i = 0; i < batch->count; i++) {
         Action a = batch->queue[i];
+        if (a.key == -2) {
+            if (!modified)
+                invoke(SYS_EXIT, 0, 0, 0);
+            continue;
+        }
         if (a.key == -1)
             open_note(batch->path, a.x);
         else if (a.key)

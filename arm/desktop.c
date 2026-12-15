@@ -65,9 +65,10 @@ void pointer(int x, int y, int down) {
         if (!inside(w->x, w->y, w->w, w->h))
             continue;
         show(app);
-        if (inside(w->x + w->w - 38, w->y + 4, 32, 32))
+        if (inside(w->x + w->w - 38, w->y + 4, 32, 32)) {
             remove_window(app);
-        else if (y < w->y + TITLE) {
+            server_close(app);
+        } else if (y < w->y + TITLE) {
             drag = app;
             dx = x - w->x;
             dy = y - w->y;
@@ -219,4 +220,8 @@ int visible(int app) {
 
 void invalidate(void) {
     dirty = 1;
+}
+
+int display_online(void) {
+    return online;
 }
