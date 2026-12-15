@@ -210,6 +210,9 @@ void desktop(void) {
 void desktop_refresh(void) {
     if (!online)
         return;
+    // A serial screenshot request may arrive during the previous redraw.
+    // Drain input again before publishing the frame it acknowledges.
+    input_poll();
     restore();
     for (int i = 0; i < count; i++)
         frame(order[i]);
