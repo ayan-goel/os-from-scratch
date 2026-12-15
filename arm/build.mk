@@ -73,7 +73,7 @@ build/os.elf: $(ARM_OBJ) arm/kernel.ld arm/build.mk
 build/%.o: %.c
 	@mkdir -p $(@D)
 	$(ACC) $(if $(filter user/%,$<),-fwrapv) -c $< -o $@
-build/arm/boot.o: arm/boot.S arm/font.raw
+build/arm/boot.o: arm/boot.S arm/font.raw arm/relief.raw
 	@mkdir -p $(@D)
 	$(filter-out -mgeneral-regs-only,$(ACC)) -c $< -o $@
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
