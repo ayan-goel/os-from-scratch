@@ -62,6 +62,22 @@ The terminal also accepts `help`, `ls`, `cat README`, `write name text`,
 `run init`, `stats`, `sched rr`, `trace 32`, `cycles` and `clear`. Trace
 records go to the host terminal that launched QEMU.
 
+## Compile a program inside Summit
+
+In Terminal, save a small C program and run it with the
+[c4 compiler](third_party/c4/README.md).
+
+```sh
+write main.c int main(){return 6*7;}
+c4 main.c
+```
+
+The output starts with `exit(42)`. Open main.c in Files, change the
+expression in Editor, save and rerun. The compiler runs at EL0 and
+executes its own bytecode. It supports a C subset with functions, loops
+and pointers. It does not emit native ARM64 binaries. The other upstream
+port is sbase cksum. Doom is not included.
+
 ## Files and networking
 
 Try these commands inside the guest. Programs start asynchronously.

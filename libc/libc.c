@@ -183,6 +183,19 @@ static int format(Sink *s, const char *fmt, va_list ap) {
             emit(s, c);
             continue;
         }
+        unsigned width = 0, precision = ~0u;
+        while (*fmt >= '0' && *fmt <= '9')
+            width = width * 10 + *fmt++ - '0';
+        if (*fmt == '.') {
+            fmt++;
+            precision = 0;
+            if (*fmt == '*') {
+                precision = va_arg(ap, int);
+                fmt++;
+            } else
+                while (*fmt >= '0' && *fmt <= '9')
+                    precision = precision * 10 + *fmt++ - '0';
+        }
         int wide = *fmt == 'l' || *fmt == 'z';
         if (wide)
             fmt++;
@@ -192,8 +205,15 @@ static int format(Sink *s, const char *fmt, va_list ap) {
         fmt++;
         if (c == 's') {
             const char *str = va_arg(ap, const char *);
-            while (*str)
-                emit(s, *str++);
+            unsigned len = 0;
+            while (len < precision && str[len])
+                len++;
+            while (width > len) {
+                emit(s, ' ');
+                width--;
+            }
+            for (unsigned i = 0; i < len; i++)
+                emit(s, str[i]);
         } else if (c == 'c')
             emit(s, va_arg(ap, int));
         else if (c == '%')

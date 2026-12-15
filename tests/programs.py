@@ -15,6 +15,10 @@ with TemporaryDirectory() as tmp:
         run("PASS libc and argv","libtest argc ok")
         crc = subprocess.check_output(["cksum"], input=b"ok -7 42 ff").decode().strip()
         run(crc+" trial","cksum trial")
+        run("Saved","write main.c int main(){return 6*7;}")
+        run("exit(42) cycle =", "c4 main.c")
+        run("Saved","write bad.c int x;")
+        run("main() not defined","c4 bad.c")
         run("PASS hierarchical filesystem", "fstest")
     with machine(*drive(path)) as run:
         run("PASS tree restored","fstest check")

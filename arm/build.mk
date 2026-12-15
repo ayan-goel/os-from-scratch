@@ -76,7 +76,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := wget dns ping net  libtest cksum fstest fs
+TOOLS := c4  wget dns ping net  libtest cksum fstest fs
 PROGRAMS := $(USER_PROGS) zero protect cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
@@ -111,3 +111,8 @@ build/libc/cksum.o: third_party/sbase/cksum.c
 	@mkdir -p $(@D)
 	$(ACC) -Ilibc/include -Wno-sign-compare -c $< -o $@
 build/bin/dns.elf build/bin/ping.elf build/bin/wget.elf: build/libc/inet.o
+
+# c4 intentionally uses assignments in conditions and signed pointer words.
+build/libc/c4.o: third_party/c4/c4.c
+	@mkdir -p $(@D)
+	$(ACC) -Ilibc/include -fwrapv -Wno-parentheses -Wno-sign-compare -c $< -o $@
