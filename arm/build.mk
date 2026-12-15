@@ -1,18 +1,55 @@
 # Keep ELF tools independent of Apple's Mach-O compiler and linker.
-ifeq ($(shell uname -s),Darwin)
-LLVM := $(shell brew --prefix llvm)/bin/
-LLD := $(shell brew --prefix lld)/bin/
+HOST_OS := $(shell uname -s)
+HOST_CPU := $(shell uname -m)
+ifeq ($(HOST_OS),Darwin)
+ifndef BREW_PREFIX
+BREW_PREFIX := $(shell brew --prefix)
 endif
-ACC := $(LLVM)clang --target=aarch64-none-elf -mgeneral-regs-only -ffreestanding \
+LLVM = $(BREW_PREFIX)/opt/llvm/bin/
+LLD = $(BREW_PREFIX)/opt/lld/bin/
+endif
+ACC = $(LLVM)clang --target=aarch64-none-elf -mgeneral-regs-only -ffreestanding \
        -fno-stack-protector -O2 -g -Wall -Wextra -Werror -MMD -MP -Ikernel -Iarm
-ALD := $(LLD)ld.lld
+ALD = $(LLD)ld.lld
 ARM_SRC := $(wildcard arm/*.c) kernel/fs.c kernel/sched.c kernel/shell.c \
            kernel/trace.c kernel/ring.c kernel/io.c
 ARM_OBJ := build/arm/boot.o $(patsubst %.c,build/%.o,$(ARM_SRC)) \
            $(patsubst %,build/user/%_bin.o,$(USER_PROGS))
 ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -nic none -m 256M -smp 1 \
             -kernel build/os.elf -serial stdio -monitor none
-.PHONY: arm headless
+.PHONY: arm headless run test demo
+ifeq ($(HOST_OS)-$(HOST_CPU),Darwin-arm64)
+ACCEL ?= hvf
+else
+ACCEL ?= tcg
+endif
+ifeq ($(HOST_OS),Darwin)
+DISPLAY_BACKEND ?= cocoa
+else
+DISPLAY_BACKEND ?= gtk
+endif
+VCPU = $(if $(filter hvf,$(ACCEL)),host,cortex-a72)
+DESKTOP_DEVICES := -global virtio-mmio.force-legacy=false -device ramfb \
+        -device virtio-keyboard-device -device virtio-tablet-device \
+        -drive file=summit.img,format=raw,if=none,id=notes -device virtio-blk-device,drive=notes
+
+# Exclusive creation protects the disk if two launchers race on first boot.
+summit.img:
+	python3 -c 'with open("summit.img","xb") as disk: disk.truncate(32768)'
+
+run: arm summit.img
+	$(ARM_QEMU) -name Summit -accel $(ACCEL) -cpu $(VCPU) \
+	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES)
+test: arm
+	python3 tests/boot.py
+	python3 tests/desktop.py
+	python3 tests/disk.py
+	python3 tests/notes.py
+	python3 tests/tasks.py
+	python3 tests/snake.py
+demo: arm
+	python3 tests/demo.py
+
 arm: build/os.elf
 headless: arm
 	$(ARM_QEMU) -cpu cortex-a72 -accel tcg -display none

@@ -133,6 +133,7 @@ disasm: $(TARGET)
 	$(OBJDUMP) -d $(TARGET) | less
 
 clean:
+	rm -rf build
 	rm -f $(OBJS) $(DEPS) $(TARGET)
 	rm -f $(USER_ALL_OBJS) $(USER_DEPS) $(USER_ELFS) $(USER_BINS) $(USER_EMBEDS)
 	@echo "Cleaned."
@@ -143,3 +144,7 @@ clean:
 -include $(USER_DEPS)
 
 include arm/build.mk
+
+.PHONY: test-riscv
+test-riscv: all
+	python3 tests/riscv.py

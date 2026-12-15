@@ -60,8 +60,8 @@ class Screen:
 
 @contextmanager
 def desktop(*extra):
-    with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as listener:
-        path = tmp + "/qmp"
+    with tempfile.TemporaryDirectory(dir="build") as tmp, socket.socket(socket.AF_UNIX) as listener:
+        path = str(Path("build", Path(tmp).name, "qmp"))
         listener.bind(path)
         listener.listen()
         listener.settimeout(5)
