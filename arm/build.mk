@@ -72,7 +72,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := libtest cksum
+TOOLS := libtest cksum fstest
 PROGRAMS := $(USER_PROGS) zero abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)

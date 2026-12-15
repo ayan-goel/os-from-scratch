@@ -12,13 +12,23 @@ typedef struct {
 } Pipe;
 static Pipe pipes[32];
 typedef struct {
-    int refs, kind, flags;
+    int refs, kind, flags, id;
     long pos;
     Pipe *pipe;
     const inode_t *node;
 } Handle;
 static Handle handles[NPROC * NFDS];
 static Handle *tables[NPROC][NFDS];
+static int cwd[NPROC];
+int file_busy(int id) {
+    for (unsigned i = 0; i < NPROC * NFDS; i++)
+        if (handles[i].refs && handles[i].id == id)
+            return 1;
+    for (int j = 0; j < NPROC; j++)
+        if (cwd[j] == id)
+            return 1;
+    return 0;
+}
 static Handle **table(proc_t *p) {
     return tables[p - proc_table];
 }
@@ -64,10 +74,12 @@ void files_init(proc_t *p) {
     attach(p, (Handle){.kind = OUTPUT});
 }
 void files_exit(proc_t *p) {
+    cwd[p - proc_table] = 0;
     for (int i = 0; i < NFDS; i++)
         drop(table(p) + i);
 }
 void files_fork(proc_t *parent, proc_t *child) {
+    cwd[child - proc_table] = cwd[parent - proc_table];
     // Inherited descriptors share offsets. An independent open gets a new handle.
     for (int i = 0; i < NFDS; i++) {
         Handle *h = table(parent)[i];
@@ -76,33 +88,50 @@ void files_fork(proc_t *parent, proc_t *child) {
         table(child)[i] = h;
     }
 }
-static int info(const inode_t *f, FileInfo *out) {
-    if (!f || !out)
-        return -1;
-    *out = (FileInfo){.size = f->size, .mode = MODE_FILE | (f->type == FT_TEXT ? 0644 : 0555)};
-    memcpy(out->name, f->name, strlen(f->name));
-    return 0;
-}
 static int path_call(proc_t *p, uint64_t *x) {
-    char name[PATH_LIMIT];
+    char name[PATH_LIMIT], other[PATH_LIMIT];
+    int *dir = cwd + (p - proc_table);
+    if (x[8] == SYS_GETCWD) {
+        char *out = user_range(p, x[0], PATH_LIMIT, 1);
+        return out ? current_path(*dir, out) : -1;
+    }
     if (!user_string(p, x[0], name, sizeof name))
         return -1;
-    if (same(name, "/") && x[8] == SYS_OPEN)
-        return attach(p, (Handle){.kind = DIRECTORY});
-    const inode_t *f = fs_lookup(name);
-    if (x[8] == SYS_STAT)
-        return info(f, user_range(p, x[1], sizeof(FileInfo), 1));
-    int flags = x[1];
-    if (!f && !(flags & O_CREAT))
-        return -1;
-    if (!f || (flags & O_TRUNC)) {
-        if (save(name, "", 0))
+    int id = resolve(*dir, name);
+    switch (x[8]) {
+    case SYS_MKDIR:
+        return create_node(*dir, name, MODE_DIR | (x[1] & 0777)) < 0 ? -1 : 0;
+    case SYS_UNLINK:
+        return remove_node(id);
+    case SYS_RENAME:
+        return user_string(p, x[1], other, sizeof other) ? move_node(*dir, name, other) : -1;
+    case SYS_CHMOD:
+        return change_mode(id, x[1]);
+    case SYS_CHDIR:
+        if (!allowed(id, MODE_DIR | 0100))
             return -1;
-        f = fs_lookup(name);
+        *dir = id;
+        return 0;
+    case SYS_STAT:
+        return describe(id, user_range(p, x[1], sizeof(FileInfo), 1));
     }
-    if (!f || ((flags & 3) && f->type != FT_TEXT))
+    int flags = x[1];
+    if (id < 0 && (flags & O_CREAT))
+        id = create_node(*dir, name, MODE_FILE | 0644);
+    if (id < 0)
         return -1;
-    return attach(p, (Handle){.kind = REGULAR, .flags = flags, .node = f});
+    if (allowed(id, MODE_DIR)) {
+        if (!allowed(id, 0400) || (flags & 3))
+            return -1;
+        return attach(p, (Handle){.kind = DIRECTORY, .id = id});
+    }
+    if ((flags & O_DIRECTORY) || ((flags & 3) != O_WRONLY && !allowed(id, 0400)) ||
+        ((flags & 3) && !allowed(id, 0200)))
+        return -1;
+    if ((flags & O_TRUNC) && (!(flags & 3) || write_node(id, "", 0)))
+        return -1;
+    return attach(
+        p, (Handle){.kind = REGULAR, .flags = flags, .node = documents + id - 1, .id = id});
 }
 static long new_pipe(proc_t *p, uint64_t addr) {
     int *pair = user_range(p, addr, 2 * sizeof(int), 1);
@@ -157,7 +186,8 @@ static long transfer(Handle *h, int op, char *buf, uint64_t len) {
 long file_call(proc_t *p, uint64_t *x) {
     if (x[8] == SYS_PIPE)
         return new_pipe(p, x[0]);
-    if (x[8] == SYS_OPEN || x[8] == SYS_STAT)
+    if (x[8] == SYS_OPEN || x[8] == SYS_STAT || x[8] == SYS_MKDIR || x[8] == SYS_UNLINK ||
+        x[8] == SYS_RENAME || x[8] == SYS_CHMOD || x[8] == SYS_CHDIR || x[8] == SYS_GETCWD)
         return path_call(p, x);
     if (x[0] >= NFDS)
         return -1;
@@ -183,13 +213,10 @@ long file_call(proc_t *p, uint64_t *x) {
         FileInfo *out = user_range(p, x[1], sizeof *out, 1);
         if (!out)
             return -1;
-        while ((unsigned long)h->pos < NRAMFS + SLOTS) {
-            unsigned i = h->pos++;
-            const inode_t *f = i < NRAMFS ? ramfs + i : documents + (i - NRAMFS);
-            if (f->name)
-                return info(f, out) ? -1 : 1;
-        }
-        return 0;
+        int id = list_entry(h->id, h->pos, out);
+        if (id > 0)
+            h->pos = id;
+        return id > 0 ? 1 : id;
     }
     const inode_t *f = h->node;
     if (x[8] == SYS_SEEK && h->kind == REGULAR) {
@@ -228,15 +255,15 @@ long file_call(proc_t *p, uint64_t *x) {
         h->pos += len;
         return len;
     }
-    if (!(h->flags & 3) || f->size > MAX_TEXT)
+    if (!(h->flags & 3) || f->size > CAPACITY)
         return -1;
     long pos = h->flags & O_APPEND ? (long)f->size : h->pos;
-    if (pos > MAX_TEXT || len > MAX_TEXT - (uint64_t)pos)
+    if (pos > CAPACITY || len > CAPACITY - (uint64_t)pos)
         return -1;
-    char updated[MAX_TEXT] = {0};
+    char updated[CAPACITY] = {0};
     memcpy(updated, f->data, f->size);
     memcpy(updated + pos, buf, len);
-    if (save(f->name, updated, f->size > pos + len ? f->size : pos + len))
+    if (write_node(h->id, updated, f->size > pos + len ? f->size : pos + len))
         return -1;
     h->pos = pos + len;
     return len;

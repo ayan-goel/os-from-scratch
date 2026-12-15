@@ -254,6 +254,12 @@ static void syscall(proc_t *p) {
     case SYS_BRK:
         x[0] = resize(im, x);
         return;
+    case SYS_MKDIR:
+    case SYS_UNLINK:
+    case SYS_RENAME:
+    case SYS_CHMOD:
+    case SYS_CHDIR:
+    case SYS_GETCWD:
     case SYS_PIPE:
     case SYS_DUP2:
     case SYS_OPEN:

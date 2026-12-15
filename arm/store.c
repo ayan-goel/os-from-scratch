@@ -44,7 +44,7 @@ static int request(unsigned type, uint64_t sector, Record *record) {
     return status == 0;
 }
 static int valid_name(const char *s) {
-    if (!*s)
+    if (!*s || same(s, ".") || same(s, ".."))
         return 0;
     for (unsigned i = 0; i < 32; i++) {
         char c = s[i];
@@ -72,12 +72,13 @@ static int blank(const Record *r) {
     return 1;
 }
 static int valid(const Record *r) {
-    return r->magic == MAGIC && r->seq && r->size <= MAX_TEXT && valid_name(r->name) &&
+    return r->magic == MAGIC && r->seq && r->size <= CAPACITY && r->parent <= INODES &&
+           (!r->mode || ((r->mode >> 12 == 4 || r->mode >> 12 == 8) && valid_name(r->name))) &&
            checksum(r) == r->check;
 }
 static void publish(int i) {
     Record *r = &live[i];
-    documents[i] = (inode_t){r->name, r->text, r->size, FT_TEXT};
+    documents[i] = r->mode ? (inode_t){r->name, r->text, r->size, FT_TEXT} : (inode_t){0};
 }
 static int mount_at(uintptr_t port) {
     REG(port + 0x14) = 0;
@@ -102,12 +103,21 @@ static int mount_at(uintptr_t port) {
         }
         if (b && (!a || staging.seq > r->seq))
             *r = staging;
-        if (fs_lookup(r->name)) {
-            failure = "Duplicate filename";
-            return 0;
-        }
         publish(i);
     }
+    // A valid checksum alone cannot rule out directory loops or duplicate entries.
+    failure = "Invalid directory tree";
+    for (int i = 0; i < INODES; i++)
+        if (live[i].mode) {
+            Record *r = &live[i];
+            for (int j = 0; j < i; j++)
+                if (live[j].mode && live[j].parent == r->parent && same(r->name, live[j].name))
+                    return 0;
+            int depth = 0;
+            for (unsigned id = r->parent; id; id = live[id - 1].parent)
+                if (++depth > INODES || !(live[id - 1].mode & MODE_DIR))
+                    return 0;
+        }
     failure = NULL;
     return 1;
 }
@@ -124,47 +134,203 @@ void mount_disk(void) {
         }
 }
 
+// IDs are stable across renames. Zero denotes the implicit root.
+static int exists(int id) {
+    return id >= 0 && id <= INODES && (!id || live[id - 1].mode);
+}
+int allowed(int id, unsigned flags) {
+    return exists(id) && (!id || (live[id - 1].mode & flags) == flags);
+}
+static int find(int parent, const char *name) {
+    for (int i = 0; i < INODES; i++)
+        if (live[i].mode && live[i].parent == (unsigned)parent && same(name, live[i].name))
+            return i + 1;
+    return -1;
+}
+static int walk(int cwd, const char *path, char *leaf) {
+    if (!path[0] || strlen(path) >= PATH_LIMIT)
+        return -1;
+    int id = *path == '/' ? 0 : cwd;
+    while (*path) {
+        if (!allowed(id, MODE_DIR | 0100))
+            return -1;
+        if (*path == '/') {
+            path++;
+            continue;
+        }
+        char part[32] = {0};
+        int n = 0;
+        while (*path && *path != '/') {
+            if (n >= 31)
+                return -1;
+            part[n++] = *path++;
+        }
+        if (leaf && !*path) {
+            if (!valid_name(part) || !allowed(id, 0200))
+                return -1;
+            if (!id)
+                for (unsigned i = 0; i < NRAMFS; i++)
+                    if (same(part, ramfs[i].name))
+                        return -1;
+            memcpy(leaf, part, 32);
+            return id;
+        }
+        if (same(part, "."))
+            continue;
+        if (same(part, ".."))
+            id = id ? (int)live[id - 1].parent : 0;
+        else
+            id = find(id, part);
+        if (id < 0)
+            return -1;
+    }
+    return leaf ? -1 : id;
+}
+int resolve(int cwd, const char *path) {
+    return walk(cwd, path, NULL);
+}
+int current_path(int id, char *out) {
+    if (!exists(id))
+        return -1;
+    char buf[PATH_LIMIT];
+    unsigned pos = PATH_LIMIT - 1;
+    buf[pos] = 0;
+    if (!id)
+        buf[--pos] = '/';
+    for (; id; id = live[id - 1].parent) {
+        Record *r = live + id - 1;
+        unsigned len = strlen(r->name);
+        if (pos <= len)
+            return -1;
+        pos -= len;
+        memcpy(buf + pos, r->name, len);
+        buf[--pos] = '/';
+    }
+    memcpy(out, buf + pos, PATH_LIMIT - pos);
+    return 0;
+}
+int describe(int id, FileInfo *out) {
+    if (!out || !exists(id))
+        return -1;
+    *out = (FileInfo){.ino = id, .mode = MODE_DIR | 0755};
+    if (!id) {
+        out->name[0] = '/';
+        return 0;
+    }
+    Record *r = &live[id - 1];
+    out->size = r->size;
+    out->mode = r->mode;
+    out->mtime = r->mtime;
+    memcpy(out->name, r->name, 32);
+    return 0;
+}
+int list_entry(int dir, int index, FileInfo *out) {
+    if (!out || !allowed(dir, MODE_DIR | 0400))
+        return -1;
+    for (int i = index; i < INODES; i++)
+        if (live[i].mode && live[i].parent == (unsigned)dir) {
+            describe(i + 1, out);
+            return i + 1;
+        }
+    return 0;
+}
+static int commit(int id) {
+    if (failure || id < 1 || id > INODES)
+        return -1;
+    int slot = id - 1;
+    staging.magic = MAGIC;
+    staging.seq = live[slot].seq + 1;
+    if (!staging.seq)
+        return -1;
+    staging.mtime = REG(0x09010000);
+    staging.check = checksum(&staging);
+    if (!request(1, slot * 64 + 32 * (staging.seq & 1), &staging) || !request(4, 0, NULL)) {
+        failure = "Write failed. Restart to retry";
+        return -1;
+    }
+    live[slot] = staging;
+    publish(slot);
+    return 0;
+}
+static int new_entry(int cwd, const char *path, unsigned mode) {
+    char name[32];
+    int parent = walk(cwd, path, name);
+    if (parent < 0 || find(parent, name) >= 0)
+        return -1;
+    for (int i = 0; i < INODES; i++)
+        if (!live[i].mode) {
+            staging = (Record){.parent = parent, .mode = mode};
+            memcpy(staging.name, name, 32);
+            return i + 1;
+        }
+    return -1;
+}
+int create_node(int cwd, const char *path, unsigned mode) {
+    int id = new_entry(cwd, path, mode);
+    if (id < 0 || commit(id))
+        return -1;
+    return id;
+}
+int change_mode(int id, unsigned mode) {
+    if (!exists(id) || !id)
+        return -1;
+    staging = live[id - 1];
+    staging.mode = (staging.mode & ~0777u) | (mode & 0777);
+    return commit(id);
+}
+int move_node(int cwd, const char *from, const char *to) {
+    char name[32];
+    int id = resolve(cwd, from), parent = walk(cwd, to, name);
+    if (id <= 0 || parent < 0 || find(parent, name) >= 0 || !allowed(live[id - 1].parent, 0300))
+        return -1;
+    // Reject a move below the source directory before committing the new parent.
+    for (int ancestor = parent; ancestor; ancestor = live[ancestor - 1].parent)
+        if (ancestor == id)
+            return -1;
+    staging = live[id - 1];
+    staging.parent = parent;
+    memcpy(staging.name, name, 32);
+    return commit(id);
+}
+int remove_node(int id) {
+    if (id <= 0 || !exists(id) || !allowed(live[id - 1].parent, 0300) || file_busy(id))
+        return -1;
+    for (int i = 0; i < INODES; i++)
+        if (live[i].mode && live[i].parent == (unsigned)id)
+            return -1;
+    // A checksummed tombstone wins over the previous bank on reboot.
+    staging = (Record){0};
+    return commit(id);
+}
+static int replace(int id, const void *text, unsigned length) {
+    if (length > CAPACITY)
+        return -1;
+    staging.size = length;
+    memset(staging.text, 0, sizeof staging.text);
+    memcpy(staging.text, text, length);
+    return commit(id);
+}
+int write_node(int id, const void *buf, unsigned size) {
+    if (id <= 0 || !allowed(id, MODE_FILE | 0200))
+        return -1;
+    staging = live[id - 1];
+    return replace(id, buf, size);
+}
 const char *save(const char *name, const char *text, unsigned length) {
     if (failure)
         return failure;
-    if (!valid_name(name))
-        return "Use 1-31 letters, digits, dots, - or _";
-    if (length > MAX_TEXT)
+    if (length > CAPACITY)
         return "Document too large";
     for (unsigned i = 0; i < NRAMFS; i++)
         if (same(name, ramfs[i].name))
             return "Read-only system file";
-    int slot = -1;
-    for (int i = 0; i < INODES; i++) {
-        if (!documents[i].name) {
-            if (slot < 0)
-                slot = i;
-        } else if (same(documents[i].name, name)) {
-            slot = i;
-            break;
-        }
-    }
-    if (slot < 0)
-        return "Disk full";
-    uint32_t seq = live[slot].seq + 1;
-    if (!seq)
-        return "Revision limit reached";
-    staging = (Record){.magic = MAGIC,
-                       .seq = seq,
-                       .size = length,
-                       .mode = MODE_FILE | 0644,
-                       .mtime = REG(0x09010000)};
-    for (int i = 0; name[i]; i++)
-        staging.name[i] = name[i];
-    memcpy(staging.text, text, length);
-    staging.check = checksum(&staging);
-    if (!request(1, slot * 64 + 32 * (seq & 1), &staging) || !request(4, 0, NULL)) {
-        failure = "Write failed. Restart to retry";
-        return failure;
-    }
-    live[slot] = staging;
-    publish(slot);
-    return NULL;
+    int id = resolve(0, name);
+    if (id > 0)
+        return write_node(id, text, length) ? "Write denied" : NULL;
+    id = new_entry(0, name, MODE_FILE | 0644);
+    if (id < 0)
+        return "Use 1-31 valid characters per name and a writable directory with space";
+    return replace(id, text, length) ? "Write failed" : NULL;
 }
 uint32_t version_of(int slot) {
     return slot < 0 ? 0 : live[slot].seq;

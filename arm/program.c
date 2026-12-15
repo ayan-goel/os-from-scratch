@@ -130,8 +130,6 @@ const inode_t *fs_lookup(const char *name) {
     for (unsigned i = 0; i < NRAMFS; i++)
         if (same(name, ramfs[i].name))
             return ramfs + i;
-    for (int i = 0; i < SLOTS; i++)
-        if (documents[i].name && same(name, documents[i].name))
-            return documents + i;
-    return NULL;
+    int id = resolve(0, name);
+    return id > 0 && allowed(id, MODE_FILE | 0400) ? documents + id - 1 : NULL;
 }

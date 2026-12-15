@@ -124,7 +124,8 @@ long window_service(proc_t *p, uint64_t *a) {
             return -1;
         memset(list, 0, sizeof *list);
         for (int i = 0; i < SLOTS; i++)
-            if (documents[i].name) {
+            if (documents[i].name && documents[i].size <= MAX_TEXT &&
+                allowed(i + 1, MODE_FILE | 0400)) {
                 Doc *d = &list->entries[i];
                 memcpy(d->name, documents[i].name, strlen(documents[i].name));
                 d->size = documents[i].size;

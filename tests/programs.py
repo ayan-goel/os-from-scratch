@@ -15,4 +15,7 @@ with TemporaryDirectory() as tmp:
         run("PASS libc and argv","libtest argc ok")
         crc = subprocess.check_output(["cksum"], input=b"ok -7 42 ff").decode().strip()
         run(crc+" trial","cksum trial")
+        run("PASS hierarchical filesystem", "fstest")
+    with machine(*drive(path)) as run:
+        run("PASS tree restored","fstest check")
 print("PASS guest programs")

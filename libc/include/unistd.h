@@ -71,3 +71,12 @@ static inline int munmap(void *addr, size_t n) {
 static inline long brk(void *end) {
     return invoke(SYS_BRK, (long)end, 0, 0);
 }
+static inline int chmod(const char *path, unsigned mode) {
+    return invoke(SYS_CHMOD, (long)path, mode, 0);
+}
+static inline int chdir(const char *path) {
+    return invoke(SYS_CHDIR, (long)path, 0, 0);
+}
+static inline int getcwd(char path[PATH_LIMIT]) {
+    return invoke(SYS_GETCWD, (long)path, 0, 0);
+}
