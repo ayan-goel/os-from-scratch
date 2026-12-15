@@ -1,5 +1,6 @@
 # Makefile for os-from-scratch
-# Targets: make, make qemu, make clean
+# Default build and launcher target ARM64. See arm/build.mk.
+.DEFAULT_GOAL := all
 
 # ── Toolchain ────────────────────────────────────────────────────────────────
 CROSS   := riscv64-elf
@@ -60,8 +61,13 @@ TARGET  := kernel.elf
 
 # Default target first, so `make` with no args builds the kernel
 # (not the first user-program intermediate that appears below).
-.PHONY: all qemu clean disasm
-all: $(TARGET)
+.PHONY: all qemu clean disasm riscv qemu-riscv disasm-riscv benchmark
+all: arm
+qemu: run
+benchmark: arm
+	bash tools/run_experiments.sh
+
+riscv: $(TARGET)
 
 # ── User programs ────────────────────────────────────────────────────────────
 # Each program is:  user/<name>.c + user/ulib.c → user/<name>.elf
@@ -124,12 +130,15 @@ $(TARGET): $(OBJS) $(USER_EMBEDS) linker.ld
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Run the kernel in QEMU. Exit with Ctrl-A X.
-qemu: all
+qemu-riscv: riscv
 	@echo "Starting QEMU (exit with Ctrl-A X)..."
 	$(QEMU) $(QEMU_FLAGS)
 
 # Disassemble the kernel image (useful for debugging).
-disasm: $(TARGET)
+disasm: arm
+	$(LLVM)llvm-objdump -d build/os.elf | less
+
+disasm-riscv: $(TARGET)
 	$(OBJDUMP) -d $(TARGET) | less
 
 clean:
@@ -146,5 +155,5 @@ clean:
 include arm/build.mk
 
 .PHONY: test-riscv
-test-riscv: all
+test-riscv: riscv
 	python3 tests/riscv.py
