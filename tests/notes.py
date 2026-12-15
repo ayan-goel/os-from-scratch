@@ -86,7 +86,7 @@ if __name__ == "__main__":
             settle(ui)
             ui.press("up")
             settle(ui)
-            assert ui.pixel(790, 310) == 0xD7DBFF
+            assert ui.pixel(790, 310) == 0xCDE8DE
             ui.click(630, 275)
             settle(ui)
             ui.click(870, 490)

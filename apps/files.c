@@ -4,7 +4,7 @@
 static FileInfo entries[64];
 static int count, first, selected = -1;
 static char path[PATH_LIMIT] = "/", input[32];
-static const char *status = "Click a name to open. Use arrows to select.";
+static const char *status = "Click a name to open. Icons select.";
 static enum { BROWSE, FOLDER, RENAME, REMOVE } mode;
 static void refresh(void) {
     // A terminal command can remove a row while a confirmation is open.
@@ -127,27 +127,44 @@ void render(Messages *m) {
     while (strlen(tail) > 20)
         tail++;
     text(68, 17, tail, INK, MONO);
+    box(12, 51, 332, 1, DIVIDER);
+    box(12, 52, 332, 208, WHITE);
+    box(12, 260, 332, 1, DIVIDER);
     for (int j = 0; j < 7 && j + first < count; j++) {
         FileInfo *e = entries + first + j;
         int y = 54 + j * 30;
-        rounded(14, y, 328, 28, 5, first + j == selected ? 0xd7dbff : 0xedeff7);
-        box(22, y + 8, 13, 12, e->mode & MODE_DIR ? 0xf9a52c : ACCENT);
+        if (first + j == selected) {
+            box(12, y, 332, 26, SELECTED);
+            box(12, y, 3, 26, ACCENT);
+        }
+        if (e->mode & MODE_DIR) {
+            box(21, y + 6, 7, 3, INK);
+            box(21, y + 8, 16, 12, TITLE_ACTIVE);
+            outline(21, y + 8, 16, 12, INK);
+        } else {
+            outline(23, y + 6, 12, 15, ACCENT);
+            box(25, y + 10, 8, 1, ACCENT);
+            box(25, y + 13, 8, 1, ACCENT);
+            box(25, y + 16, 5, 1, ACCENT);
+        }
         text(42, y + 5, e->name, INK, MONO);
         char buf[21];
         const char *size = e->mode & MODE_DIR ? "/" : decimal(buf, e->size);
         text(335 - width(size, MONO), y + 5, size, MUTED, MONO);
     }
     if (!count)
-        text(77, 127, "This folder is empty", MUTED, BOLD);
+        text((356 - width("This folder is empty", BOLD)) / 2, 146, "This folder is empty",
+             MUTED, BOLD);
     button(13, 270, 102, "New folder", 0);
     button(125, 270, 98, "Rename", 0);
     button(233, 270, 108, "Delete", 0);
+    box(0, 300, 356, 33, FIELD);
     if (mode == BROWSE)
-        text(15, 307, status, MUTED, UI);
+        text(12, 307, status, MUTED, UI);
     else if (mode == REMOVE)
-        text(15, 307, "Enter to delete selected item. Esc cancels.", INK, UI);
+        text(12, 307, "Enter to delete. Esc cancels.", INK, UI);
     else {
-        text(15, 307, mode == FOLDER ? "Folder" : "Name", INK, BOLD);
+        text(12, 307, mode == FOLDER ? "Folder" : "Name", INK, BOLD);
         text(76, 307, input, ACCENT, MONO);
         box(77 + 8 * strlen(input), 309, 2, 15, ACCENT);
     }

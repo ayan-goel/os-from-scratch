@@ -28,6 +28,6 @@ with TemporaryDirectory() as tmp:
         ui.click(722,22)
         ui.expect("Window snake pid 5")
         settle(ui)
-        assert ui.pixel(471,386)==0xD4FF86
+        assert ui.pixel(471,386)==0xFFD16A
         ui.capture("restarted")
 print("PASS EL0 Snake fault, live Editor, save and relaunch with a new PID")
