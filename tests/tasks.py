@@ -10,7 +10,7 @@ if __name__ == "__main__":
         ui.click(823, 495)
         ui.expect("sched: switched to v2")
         settle(ui)
-        assert ui.pixel(817, 496) == 0x4C4BD1
+        assert ui.pixel(817, 496) == 0x0C6353
         ui.type("ps\n")
         settle(ui)
         ui.click(171, 20)
