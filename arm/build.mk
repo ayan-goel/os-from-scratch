@@ -71,7 +71,8 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-PROGRAMS := $(USER_PROGS) zero abitest fdtest pipetest maptest $(CLIENTS)
+TOOLS := libtest
+PROGRAMS := $(USER_PROGS) zero abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o
@@ -92,3 +93,10 @@ build/apps/raster.o build/apps/widget.o: build/apps/%.o: arm/%.c
 build/apps/font.o: apps/font.S arm/font.raw
 	@mkdir -p $(@D)
 	$(ACC) -c $< -o $@
+
+build/libc/%.o: libc/%.c
+	@mkdir -p $(@D)
+	$(ACC) -Ilibc/include -fwrapv -c $< -o $@
+$(patsubst %,build/bin/%.elf,$(TOOLS)): build/bin/%.elf: build/libc/%.o build/libc/libc.o build/arm/runtime.o arm/program.ld
+	@mkdir -p $(@D)
+	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $(filter %.o,$^)

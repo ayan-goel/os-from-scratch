@@ -18,3 +18,4 @@ void board_init(void);
 int timer_irq(void);
 void map_user(void *base, const uint8_t *perm);
 void console_key(int c);
+int run_program(const char *name,const char *args);

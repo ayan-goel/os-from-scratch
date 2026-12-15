@@ -673,6 +673,9 @@ void shell_exec_command(char *line) {
     if (str_eq(line, "trace"))   { cmd_trace(arg);    return; }
     if (str_eq(line, "cycles"))  { cmd_cycles();      return; }
 
+#ifdef __aarch64__
+    if(run_program(line,arg))return;
+#endif
     out_puts("unknown command: ");
     out_puts(line);
     out_puts("\n");

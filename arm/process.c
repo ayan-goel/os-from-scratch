@@ -25,6 +25,7 @@ typedef struct {
     uint8_t text[USER_SIZE];
     Layout layout;
     Frame regs;
+    Command args;
     int waiting;
     uint64_t brk;
 } __attribute__((aligned(4096))) Image;
@@ -76,6 +77,7 @@ static void load(proc_t *p, const void *data, const Layout *l, const char *name)
     for (; i < 15 && name[i]; i++)
         p->name[i] = name[i];
     p->name[i] = 0;
+    memcpy(im->args.text, p->name, i + 1);
     sync_code(im);
 }
 proc_t *proc_exec_static(const void *bin, uint64_t size, uint64_t va, const char *name) {
@@ -223,6 +225,14 @@ static void syscall(proc_t *p) {
         p->state = ZOMBIE;
         trace_emit(EV_EXIT, p->pid);
         return;
+    case SYS_GETARGS: {
+        Command *line = user_range(p, x[0], sizeof *line, 1);
+        if (!line)
+            break;
+        *line = im->args;
+        x[0] = 0;
+        return;
+    }
     case SYS_TIME:
         x[0] = millis();
         return;
@@ -461,4 +471,20 @@ void boot(void) {
         if (measuring)
             bench_check();
     }
+}
+
+int run_program(const char *name, const char *args) {
+    const inode_t *f = fs_lookup(name);
+    if (!f || f->type != FT_BINARY)
+        return 0;
+    unsigned n = strlen(name), m = strlen(args);
+    if (n + m + 2 > sizeof(Command))
+        return 0;
+    proc_t *p = proc_exec_static(f->data, f->size, USER_TEXT_BASE, name);
+    if (!p)
+        return 0;
+    Command *c = &image(p)->args;
+    c->text[n] = ' ';
+    memcpy(c->text + n + 1, args, m + 1);
+    return p->pid;
 }
