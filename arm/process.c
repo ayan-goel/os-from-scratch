@@ -9,7 +9,7 @@
 #include "server.h"
 #include "shell.h"
 #include "store.h"
-#include "syscall.h"
+
 #include "trace.h"
 #include "virtio.h"
 
@@ -165,6 +165,19 @@ static void syscall(proc_t *p) {
         p->state = ZOMBIE;
         trace_emit(EV_EXIT, p->pid);
         return;
+    case SYS_TIME:
+        x[0] = millis();
+        return;
+    case SYS_KILL: {
+        proc_t *target = proc_find_by_pid(x[0]);
+        if (!target || target->state == ZOMBIE)
+            break;
+        target->exit_status = -1;
+        target->state = ZOMBIE;
+        trace_emit(EV_EXIT, target->pid);
+        x[0] = 0;
+        return;
+    }
     case SYS_GETPID:
         x[0] = p->pid;
         return;

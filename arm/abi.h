@@ -53,3 +53,36 @@ typedef struct {
     int policy, quantum;
     uint64_t switches;
 } Snapshot;
+// AArch64 SVC #0. x8 selects the operation, x0..x2 supply arguments.
+// x0 returns a result or a negative error. The other registers survive.
+enum {
+    SYS_EXIT = 1,
+    SYS_WRITE,
+    SYS_GETPID,
+    SYS_YIELD,
+    SYS_SLEEP,
+    SYS_FORK,
+    SYS_EXEC,
+    SYS_WAIT,
+    SYS_KILL,
+    SYS_TIME,
+    SYS_OPEN,
+    SYS_CLOSE,
+    SYS_READ,
+    SYS_SEEK,
+    SYS_STAT,
+    SYS_MKDIR,
+    SYS_UNLINK,
+    SYS_READDIR,
+    SYS_RENAME,
+    SYS_PIPE,
+    SYS_DUP2,
+    SYS_MMAP,
+    SYS_MUNMAP,
+    SYS_BRK,
+    SYS_CHMOD,
+    SYS_CHDIR,
+    SYS_GETCWD,
+    SYS_GETARGS,
+    SYS_NET
+};

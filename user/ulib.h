@@ -11,6 +11,9 @@
  * and we can't include <stdint.h>.
  */
 
+#ifdef __aarch64__
+#include "abi.h"
+#else
 #define SYS_EXIT    1
 #define SYS_WRITE   2
 #define SYS_GETPID  3
@@ -20,6 +23,7 @@
 #define SYS_EXEC    7
 #define SYS_WAIT    8
 
+#endif
 void exit(int status) __attribute__((noreturn));
 long write(int fd, const void *buf, long len);
 int  getpid(void);
