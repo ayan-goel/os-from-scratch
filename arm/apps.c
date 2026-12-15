@@ -9,18 +9,14 @@ void paint(int app, int x, int y) {
         draw_snake(x, y);
     if (app == TASKS)
         draw_tasks(x, y);
-    if (app == TERMINAL)
+    if (app <= EDITOR)
         server_paint(app, x, y);
-    if (app == FILES)
-        draw_files(x, y);
-    if (app == EDITOR)
-        draw_editor(x, y);
 }
 void click(int app, int x, int y) {
     if (app == TASKS)
         task_click(x, y);
     if (app == FILES || app == EDITOR)
-        doc_click(app, x, y);
+        server_input(app, 0, x, y);
 }
 void type(int app, int c) {
     if (app == SNAKE)
@@ -30,7 +26,7 @@ void type(int app, int c) {
     if (app == TERMINAL)
         server_input(app, c, 0, 0);
     if (app == EDITOR)
-        edit_key(c);
+        server_input(app, c, 0, 0);
 }
 int update(int focus, uint64_t now) {
     static uint64_t refresh;

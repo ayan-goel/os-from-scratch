@@ -26,7 +26,7 @@ static int remove_window(int app) {
     return 0;
 }
 void show(int app) {
-    if (app == TERMINAL && !server_launch(app))
+    if (app <= EDITOR && !server_launch(app))
         return;
     remove_window(app);
     order[count++] = app;
@@ -174,7 +174,6 @@ void desktop_init(void) {
     if (!online)
         return;
     devices();
-    editor_init();
     wallpaper();
     show(TASKS);
     show(TERMINAL);

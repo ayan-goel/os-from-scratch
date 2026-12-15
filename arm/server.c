@@ -3,6 +3,7 @@
 #include "fs.h"
 #include "io.h"
 #include "shell.h"
+#include "store.h"
 #include "ui.h"
 
 typedef struct {
@@ -12,7 +13,7 @@ typedef struct {
 } Client;
 static Client clients[APPS];
 static int fenced;
-static const char *names[APPS] = {"terminal"};
+static const char *names[APPS] = {"terminal", "files", "editor"};
 int server_launch(int app) {
     Client *c = &clients[app];
     if (!names[app])
@@ -107,6 +108,40 @@ long window_service(proc_t *p, uint64_t *a) {
         invalidate();
         return 0;
     }
+    case SYS_DOCS: {
+        DocList *list = user_range(p, a[0], sizeof *list, 1);
+        if (!list || (app != EDITOR && app != FILES))
+            return -1;
+        memset(list, 0, sizeof *list);
+        for (int i = 0; i < SLOTS; i++)
+            if (documents[i].name) {
+                Doc *d = &list->entries[i];
+                memcpy(d->name, documents[i].name, strlen(documents[i].name));
+                d->size = documents[i].size;
+                d->version = version_of(i);
+                memcpy(d->data, documents[i].data, d->size);
+            }
+        if (disk_error())
+            memcpy(list->error, disk_error(), strlen(disk_error()));
+        return 0;
+    }
+    case SYS_SAVE: {
+        Doc *d = user_range(p, a[0], sizeof *d, 0);
+        if (!d || app != EDITOR || d->size > MAX_TEXT || d->name[31] ||
+            save(d->name, d->data, d->size))
+            return -1;
+        clients[FILES].requested = 1;
+        uart_puts("Saved document ");
+        uart_puts(d->name);
+        uart_putc('\n');
+        return 0;
+    }
+    case SYS_SHOW:
+        if (app != FILES || (a[0] != ~0UL && a[0] >= SLOTS))
+            return -1;
+        show(EDITOR);
+        server_input(EDITOR, -1, a[0], 0);
+        return 0;
     case SYS_OUTPUT: {
         Output *out = user_range(p, a[0], sizeof *out, 1);
         if (!out || app != TERMINAL)

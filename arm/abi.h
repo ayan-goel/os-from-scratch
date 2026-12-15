@@ -34,3 +34,12 @@ static inline long invoke(long n, long a, long b, long c) {
     __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory");
     return x0;
 }
+typedef struct {
+    char name[32];
+    unsigned size, version;
+    char data[2000];
+} Doc;
+typedef struct {
+    Doc entries[8];
+    char error[64];
+} DocList;
