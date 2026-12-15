@@ -105,12 +105,20 @@ static const char *state_tag(proc_state_t s) {
 /* ── Commands ────────────────────────────────────────────────────── */
 
 static void cmd_help(void) {
+#ifdef __aarch64__
+    out_puts("  ls [folder]   mkdir path     mv old new    rm path\n");
+    out_puts("  cat file      write file text              stat path\n");
+    out_puts("  chmod 400 file               cksum file    c4 file.c\n");
+    out_puts("  ping host     dns host       wget http://host/path [file]\n");
+    out_puts("  terminal      files          editor        tasks     snake\n");
+    out_puts("  run name [n]  ps             kill pid      stats     cores\n");
+    out_puts("  sched [rr | mlfq | v1 | v2 | bandit]       quantum [ms]\n");
+    out_puts("  trace [n|clear]              cycles        clear\n");
+    out_puts("  Up and Down scroll the terminal output.\n");
+#else
     out_puts("commands:\n");
     out_puts("  help              list commands\n");
     out_puts("  ls                list files\n");
-#ifdef __aarch64__
-    out_puts("  write <file> <text>  save a line to disk\n");
-#endif
     out_puts("  cat <file>        print a text file\n");
     out_puts("  ps                list all processes\n");
     out_puts("  run <name> [n]    spawn n copies of program name\n");
@@ -119,12 +127,9 @@ static void cmd_help(void) {
     out_puts("  sched [name]      show/swap scheduler (rr | mlfq | v1 | v2 | bandit)\n");
     out_puts("  quantum [ms]      show/set timer quantum\n");
     out_puts("  trace [n|clear]   dump last n events (default 64), or clear ring\n");
-#ifdef __aarch64__
-    out_puts("  cycles            mean counter ticks per scheduler pick\n");
-#else
     out_puts("  cycles            per-policy mean cycles/decision (Phase 6)\n");
-#endif
     out_puts("  clear             clear the shell output panel\n");
+#endif
 }
 
 /*

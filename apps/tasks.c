@@ -37,8 +37,8 @@ void draw_tasks(int x, int y) {
     text(x + 18, y + 56, "Quantum", MUTED, UI);
     text(x + 92, y + 56, decimal(buf, snapshot.quantum), INK, BOLD);
     text(x + 126, y + 56, "ms", MUTED, UI);
-    text(x + 202, y + 56, "Switches", MUTED, UI);
-    text(x + 278, y + 56, decimal(buf, snapshot.switches), INK, BOLD);
+    text(x + 202, y + 56, "Dispatches", MUTED, UI);
+    text(x + 293, y + 56, decimal(buf, snapshot.switches), INK, BOLD);
     box(x + 16, y + 86, 432, 26, 0xe9eaf4);
     text(x + 23, y + 90, "PID", MUTED, BOLD);
     text(x + 78, y + 90, "Process", MUTED, BOLD);

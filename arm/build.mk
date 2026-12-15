@@ -77,7 +77,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := c4  wget dns ping net  libtest cksum fstest fs
+TOOLS := c4 wget dns ping net libtest cksum fstest fs
 PROGRAMS := $(USER_PROGS) zero protect cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
