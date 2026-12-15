@@ -25,3 +25,15 @@ static inline void put32(uint8_t *b, uint32_t n) {
 }
 void net_init(void);
 long net_call(uint64_t *x);
+static inline unsigned checksum16(const uint8_t *p, unsigned n, uint32_t sum) {
+    while (n > 1) {
+        sum += get16(p);
+        n -= 2;
+        p += 2;
+    }
+    if (n)
+        sum += *p << 8;
+    while (sum >> 16)
+        sum = (sum & 65535) + (sum >> 16);
+    return (~sum) & 65535;
+}

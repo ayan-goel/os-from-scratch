@@ -45,6 +45,7 @@ test: arm
 	python3 tests/loader.py
 	python3 tests/programs.py
 	python3 tests/memory.py
+	python3 tests/network.py
 	python3 tests/boot.py
 	python3 tests/bench.py
 	python3 tests/desktop.py
@@ -73,7 +74,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := net  libtest cksum fstest fs
+TOOLS := ping net  libtest cksum fstest fs
 PROGRAMS := $(USER_PROGS) zero protect cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
