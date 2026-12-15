@@ -19,6 +19,7 @@ typedef struct {
         } item[QLEN];
     } used;
     uint16_t seen;
+    unsigned number, length;
 } Queue;
 int queue_open(Queue *q, uintptr_t port, uint32_t features);
 void submit(Queue *q, unsigned id);
@@ -28,3 +29,4 @@ void input_poll(void);
 void key(int c);
 void pointer(int x, int y, int down);
 enum { LEFT = 128, RIGHT, UP, DOWN, DEL, HOME, END };
+int queue_pair(Queue *q, Queue *tx, uintptr_t port, uint32_t features);

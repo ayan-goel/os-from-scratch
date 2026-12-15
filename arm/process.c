@@ -6,6 +6,7 @@
 #include "fs.h"
 #include "io.h"
 #include "memory.h"
+#include "net.h"
 #include "proc.h"
 #include "sched.h"
 #include "server.h"
@@ -234,6 +235,9 @@ static void syscall(proc_t *p) {
         return;
     }
     switch (x[8]) {
+    case SYS_NET:
+        x[0] = net_call(x);
+        return;
     case SYS_EXIT:
         p->exit_status = x[0];
         p->state = ZOMBIE;
@@ -454,6 +458,7 @@ void boot(void) {
             "user bounds");
     uart_puts("MMU bounds OK\n");
     mount_disk();
+    net_init();
     desktop_init();
     out_puts("Summit   /   ARM64   /   QEMU virt\n\n");
     out_puts("  ls            List programs and notes\n");

@@ -14,7 +14,7 @@ ALD = $(LLD)ld.lld
 ARM_SRC := $(wildcard arm/*.c) kernel/sched.c kernel/shell.c \
            kernel/trace.c kernel/ring.c kernel/io.c
 ARM_OBJ := build/arm/boot.o $(patsubst %.c,build/%.o,$(ARM_SRC))
-ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -nic none -m 256M -smp 1 \
+ARM_QEMU := qemu-system-aarch64 -machine virt,gic-version=3 -netdev user,id=eth -device virtio-net-device,netdev=eth -m 256M -smp 1 \
             -kernel build/os.elf -serial stdio -monitor none -global virtio-mmio.force-legacy=false \
   -drive file=build/system.img,format=raw,readonly=on,if=none,id=system -device virtio-blk-device,drive=system
 .PHONY: arm headless run test demo
@@ -73,7 +73,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := libtest cksum fstest fs
+TOOLS := net  libtest cksum fstest fs
 PROGRAMS := $(USER_PROGS) zero protect cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)

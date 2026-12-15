@@ -2,7 +2,26 @@
 #include "draw.h"
 
 #define BARRIER() __asm__ volatile("dmb osh" ::: "memory")
-int queue_open(Queue *q, uintptr_t port, uint32_t features) {
+static int configure(Queue *q, uintptr_t port, unsigned number) {
+    q->port = port;
+    q->number = number;
+    REG(port + 0x30) = number;
+    if (REG(port + 0x34) < QLEN)
+        return 0;
+    REG(port + 0x38) = QLEN;
+    // All DMA storage lives below 4 GiB in identity-mapped guest RAM.
+    REG(port + 0x80) = (uintptr_t)q->desc;
+    REG(port + 0x84) = 0;
+    REG(port + 0x90) = (uintptr_t)&q->avail;
+    REG(port + 0x94) = 0;
+    REG(port + 0xa0) = (uintptr_t)&q->used;
+    REG(port + 0xa4) = 0;
+    q->avail.flags = 1;
+    BARRIER();
+    REG(port + 0x44) = 1;
+    return 1;
+}
+int queue_pair(Queue *q, Queue *tx, uintptr_t port, uint32_t features) {
     if (REG(port + 4) != 2)
         return 0;
     q->port = port;
@@ -20,22 +39,13 @@ int queue_open(Queue *q, uintptr_t port, uint32_t features) {
     REG(port + 0x70) = 11;
     if (!(REG(port + 0x70) & 8))
         return 0;
-    REG(port + 0x30) = 0;
-    if (REG(port + 0x34) < QLEN)
+    if (!configure(q, port, 0) || (tx && !configure(tx, port, 1)))
         return 0;
-    REG(port + 0x38) = QLEN;
-    // All DMA storage lives below 4 GiB in identity-mapped guest RAM.
-    REG(port + 0x80) = (uintptr_t)q->desc;
-    REG(port + 0x84) = 0;
-    REG(port + 0x90) = (uintptr_t)&q->avail;
-    REG(port + 0x94) = 0;
-    REG(port + 0xa0) = (uintptr_t)&q->used;
-    REG(port + 0xa4) = 0;
-    q->avail.flags = 1;
-    BARRIER();
-    REG(port + 0x44) = 1;
     REG(port + 0x70) = 15;
     return 1;
+}
+int queue_open(Queue *q, uintptr_t port, uint32_t features) {
+    return queue_pair(q, NULL, port, features);
 }
 void submit(Queue *q, unsigned id) {
     q->avail.id[q->avail.index % QLEN] = id;
@@ -43,12 +53,13 @@ void submit(Queue *q, unsigned id) {
     BARRIER();
     q->avail.index++;
     BARRIER();
-    REG(q->port + 0x50) = 0;
+    REG(q->port + 0x50) = q->number;
 }
 int completed(Queue *q) {
     if (q->seen == q->used.index)
         return -1;
     BARRIER();
+    q->length = q->used.item[q->seen % QLEN].len;
     unsigned id = q->used.item[q->seen++ % QLEN].id;
     KASSERT(id < QLEN, "invalid descriptor");
     return id;

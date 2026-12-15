@@ -1,0 +1,90 @@
+#include "net.h"
+#include "runtime.h"
+#include "server.h"
+#include "virtio.h"
+
+// Modern virtio-net uses a 12 byte header even without offloads.
+#define HDR 12
+static Queue rx, tx;
+static uint8_t incoming[QLEN][1600], outgoing[1600], mac[6], gateway[6];
+static int online, known;
+void net_init(void) {
+    for (uintptr_t p = 0xa000000; p < 0xa004000; p += 512) {
+        if (REG(p) != 0x74726976 || REG(p + 8) != 1)
+            continue;
+        if (!queue_pair(&rx, &tx, p, 1 << 5))
+            return;
+        for (int i = 0; i < 6; i++)
+            mac[i] = *(volatile uint8_t *)(p + 0x100 + i);
+        for (unsigned i = 0; i < QLEN; i++) {
+            rx.desc[i] = (Desc){(uintptr_t)incoming[i], sizeof incoming[i], 2, 0};
+            submit(&rx, i);
+        }
+        online = 1;
+        uart_puts("virtio-net 10.0.2.15/24\n");
+        return;
+    }
+}
+static int send_frame(const uint8_t *dest, int kind, const void *data, unsigned length) {
+    uint8_t *e = outgoing + HDR;
+    if (!online || length > 1500)
+        return -1;
+    memset(outgoing, 0, sizeof outgoing);
+    memcpy(e, dest, 6);
+    memcpy(e + 6, mac, 6);
+    put16(e + 12, kind);
+    memcpy(e + 14, data, length);
+    tx.desc[0] = (Desc){(uintptr_t)outgoing, HDR + 14 + (length < 46 ? 46 : length), 0, 0};
+    submit(&tx, 0);
+    uint64_t deadline = millis() + 250;
+    while (completed(&tx) < 0)
+        if (millis() > deadline) {
+            online = 0;
+            return -1;
+        }
+    return 0;
+}
+static void arp(unsigned op, uint32_t target, uint8_t *other) {
+    uint8_t a[28] = {0, 1, 8, 0, 6, 4}, broadcast[6] = {255, 255, 255, 255, 255, 255};
+    put16(a + 6, op);
+    memcpy(a + 8, mac, 6);
+    put32(a + 14, LOCAL_IP);
+    if (other)
+        memcpy(a + 18, other, 6);
+    put32(a + 24, target);
+    send_frame(other ? other : broadcast, 0x806, a, sizeof a);
+}
+static int receive(void) {
+    int i = completed(&rx);
+    if (i < 0)
+        return -1;
+    uint8_t *e = incoming[i] + HDR, *a = e + 14;
+    if (rx.length >= HDR + 42 && rx.length <= sizeof incoming[i] && get16(e + 12) == 0x806 &&
+        get32(a) == 0x00010800 && get16(a + 4) == 0x0604 && get32(a + 24) == LOCAL_IP) {
+        uint32_t peer = get32(a + 14);
+        if (get16(a + 6) == 2 && peer == ROUTER) {
+            memcpy(gateway, a + 8, 6);
+            known = 1;
+        }
+        if (get16(a + 6) == 1)
+            arp(2, peer, a + 8);
+    }
+    submit(&rx, i);
+    return 0;
+}
+long net_call(uint64_t *x) {
+    if (!online || x[0] != NET_ARP)
+        return -1;
+    if (!known) {
+        arp(1, ROUTER, NULL);
+        uint64_t until = millis() + 300;
+        while (!known && millis() < until)
+            receive();
+    }
+    if (!known)
+        return -1;
+    long result = 0;
+    for (int i = 0; i < 6; i++)
+        result = result * 256 + gateway[i];
+    return result;
+}
