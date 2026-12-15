@@ -198,3 +198,11 @@ owns the final server protocol, failure recovery and isolation tests.
 
 Apple Silicon HVF and Cocoa require a separate Mac run. Document any
 unverified host path and distinguish completed ports from future targets.
+
+## Extra port after the SMP study
+
+Bring up a small C compiler in EL0 in addition to sbase cksum. Use a
+standalone, licensed implementation that can run entirely against the
+guest libc. Test compilation from a saved source file, verify a computed
+answer, and check diagnostics for invalid source. Keep compiler bytecode
+distinct from AArch64 ELF executables in the documentation.

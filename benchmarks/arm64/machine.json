@@ -22,9 +22,17 @@
     "-icount",
     "shift=0,sleep=on",
     "-kernel",
-    "build/os.elf"
+    "build/os.elf",
+    "-global",
+    "virtio-mmio.force-legacy=false",
+    "-drive",
+    "file=build/system.img,format=raw,readonly=on,if=none,id=sys",
+    "-device",
+    "virtio-blk-device,drive=sys"
   ],
+  "cpus": 1,
   "host": "Linux x86_64",
-  "kernel_sha256": "9a8bf268edf840f82dcb47852571af5353fdc1c969d813952277ce8f2db347b7",
-  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)"
+  "kernel_sha256": "88abd7d009df41e99b44e865728d16d3c5e658729230d28146ceb3c518243773",
+  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "system_sha256": "b9145beaa50da9aae0b9dc10e6abb65a3818643423318f0ab40587ddfef11056"
 }

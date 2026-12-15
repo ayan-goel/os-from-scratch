@@ -29,4 +29,16 @@ for broken in (log.replace("TRACE", "lost", 1), log.replace("BENCH END", ""),
 
 fresh = measure(capture("v2", "flipper"), "v2", "flipper")
 assert fresh["adapt"] == 3 and fresh["cycles_per_call"] > 0
-print("PASS 120 ARM64 samples, adaptation boundaries, invalid logs and live PMU capture")
+smp = PUBLISHED / "smp" / SAMPLES
+rows, trials, _ = read_samples(smp, 2)
+assert len(rows)==40 and len(trials)==120
+assert all(row["peak"]==2 for row in trials if row["workload"]=="concurrent")
+log=json.loads(gzip.decompress(smp.read_bytes()))["logs"]["v2_concurrent_1.log"]
+for damaged in (log.replace("cpu=1","cpu=0"),log.replace("CORE id=1","CORE id=0")):
+    try:
+        measure(damaged,"v2","concurrent",2)
+    except ValueError:
+        continue
+    raise AssertionError("bad CPU ownership accepted")
+assert measure(capture("rr","forker",2),"rr","forker",2)["peak"]==2
+print("PASS 240 ARM64 samples, CPU ownership, invalid logs and live PMU capture")

@@ -120,7 +120,8 @@ def analyze_one(path):
 def main():
     if len(sys.argv) == 1:
         from arm_metrics import flipper, read_samples
-        flipper(read_samples()[0])
+        for cpus in (1,2):
+            flipper(read_samples(cpus=cpus)[0])
         return 0
     if sys.argv[1:] != ["--riscv"]:
         raise SystemExit("usage: adaptation.py [--riscv]")

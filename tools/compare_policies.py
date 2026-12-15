@@ -141,7 +141,8 @@ def main():
 
     if args.phase is None:
         from arm_metrics import comparison, read_samples
-        comparison(read_samples()[0])
+        for cpus in (1,2):
+            comparison(read_samples(cpus=cpus)[0])
         return 0
 
     phase_dir = os.path.join(ROOT, "results", f"phase{args.phase}")

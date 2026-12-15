@@ -103,14 +103,22 @@ def measure(log, policy, job, cpus=1):
     if job == "flipper":
         if count("SLEEP") != 10:
             raise ValueError("incomplete flipper sleep phase")
-        base["adapt"], base["bursts"] = adaptation(records)
+        # A burst stays on one CPU. Subtract that CPU's own counter even
+        # when the next dispatch migrates the process to another queue.
+        local_records = [(local,pid,event) for (_,pid,event),(_,local) in zip(records,tags)]
+        base["adapt"], base["bursts"] = adaptation(local_records)
     return base
 
 
-def read_samples(path=None):
+def read_samples(path=None, cpus=1):
     if path is None:
-        path = OUT / SAMPLES if (OUT / SAMPLES).exists() else PUBLISHED / SAMPLES
+        folder = "smp" if cpus == 2 else "."
+        path = OUT / folder / SAMPLES
+        if not path.exists():
+            path = PUBLISHED / folder / SAMPLES
     data = json.loads(gzip.decompress(Path(path).read_bytes()))
+    if data["info"]["cpus"] != cpus:
+        raise ValueError("unexpected CPU count")
     if len(data["logs"]) != 3 * len(POLICIES) * len(JOBS):
         raise ValueError("expected exactly three full matrices")
     trials, rows = [], {}
@@ -133,6 +141,7 @@ def read_samples(path=None):
 
 
 def comparison(rows):
+    print("ARM64 vCPUs", rows["cpu_bound","rr"]["cpus"])
     for job in JOBS:
         print(job)
         print("policy  events  dispatches  preempts    calls   cycles/call   cycles/hit")
@@ -143,6 +152,7 @@ def comparison(rows):
 
 
 def flipper(rows):
+    print("ARM64 vCPUs", rows["flipper","rr"]["cpus"])
     for policy in POLICIES:
         row = rows["flipper", policy]
         print(policy, row["adapt"] or "never", row["bursts"])

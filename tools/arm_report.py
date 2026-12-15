@@ -90,8 +90,8 @@ def transition(rows, path):
     plt.close(fig)
 
 
-def render(source, dest):
-    rows, trials, info = read_samples(source)
+def render(source, dest, sample):
+    rows, trials, info = sample
     dest.mkdir(parents=True, exist_ok=True)
     if source != dest / SAMPLES:
         shutil.copyfile(source, dest / SAMPLES)
@@ -128,5 +128,16 @@ if __name__ == "__main__":
     group.add_argument("--publish", action="store_true", help="promote a complete new run")
     group.add_argument("--archived", action="store_true", help="replay the checked-in serial logs")
     args = parser.parse_args()
-    render((PUBLISHED if args.archived else OUT) / SAMPLES,
-           PUBLISHED if args.publish else OUT / "report")
+    source = PUBLISHED if args.archived else OUT
+    dest = PUBLISHED if args.publish else OUT / "report"
+    one = read_samples(source / SAMPLES, 1)
+    two = read_samples(source / "smp" / SAMPLES, 2)
+    for key in ("kernel_sha256","system_sha256","qemu","host"):
+        if one[2][key]!=two[2][key]:
+            raise ValueError("different builds or hosts across matrices")
+    render(source/SAMPLES,dest,one)
+    render(source/"smp"/SAMPLES,dest/"smp",two)
+    table(dest/"paired.tex",[[label]+[sample[0][job,p][key]
+          for job,key in (("concurrent","elapsed_ticks"),("forker","dispatches"),
+                          ("forker","elapsed_ticks")) for sample in (one,two)]
+          for label,p in zip(LABELS,POLICIES)])

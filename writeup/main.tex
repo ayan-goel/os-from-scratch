@@ -8,7 +8,7 @@
 \fancyhf{}
 \fancyhead[L]{\small\textsf{\textbf{SUMMIT}\quad ARM64}}
 \fancyhead[R]{\small\textsf{Ayan Goel \quad / \quad Scheduler study}}
-\fancyfoot[R]{\small\textsf{\thepage\quad / \quad 4}}
+\fancyfoot[R]{\small\textsf{\thepage\quad / \quad 5}}
 \setlength{\parskip}{7pt}
 \renewcommand{\arraystretch}{1.17}
 \newcommand{\sectiontitle}[1]{\par\noindent{\color{accent}\Large\sffamily\bfseries #1}\par}
@@ -19,15 +19,16 @@
 \color{ink}
 
 {\huge\bfseries\sffamily What does a scheduler win cost?}\par
-{\large\sffamily Five policies, eight workloads and 120 boots of Summit on ARM64}
+{\large\sffamily Five policies, eight workloads and 240 boots of Summit on ARM64}
 
 \sectiontitle{The original metric gives a partial answer}
 I compared a windowed classifier (V2) with a multilevel feedback queue
 (MLFQ) in Summit, my AArch64 operating system. V2 produced fewer trace
 records on five workloads, tied on one and produced more on two.
-Across the eight workloads it logged \textbf{685 records to MLFQ's 693}.
+On one vCPU it logged \textbf{685 records to MLFQ's 693}.
 Yet V2 dispatched processes ten more times and spent more emulated
-cycles per scheduler lookup.
+cycles per scheduler lookup. The same pattern held on two virtual CPUs
+(page 5). Pages 1--4 describe the one-vCPU baseline.
 
 \heading{Trace records / involuntary preemptions}
 \begin{center}
@@ -174,4 +175,59 @@ successful picks to RUN records. It takes the median of the three
 per-run means for each cell. All cycle totals repeated exactly.
 The repository's \artifact{benchmarks/arm64/} contains the serial archive,
 per-trial data, QEMU command and kernel digest.
+
+\newpage
+\sectiontitle{What changes on two virtual CPUs?}
+Summit boots secondary CPUs through PSCI. Each CPU owns a run queue,
+stack, timer and current process. Runnable work can migrate to an idle CPU.
+A ticket lock serializes kernel work and is released for user execution.
+Both configurations use the same kernel and system disk.
+
+\heading{Two-vCPU totals and mean costs}
+\begin{center}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Policy & Events & Dispatches & Preempts & Cycles/call & Cycles/hit & Adapt\\
+\midrule
+\csname @@input\endcsname ../benchmarks/arm64/smp/summary.tex
+\bottomrule
+\end{tabular*}
+\end{center}
+V2 again recorded fewer events than MLFQ on five jobs, tied on one and
+lost on two. V2 made nine more dispatches. The second CPU adds empty
+lookups when only one worker is runnable. All-call costs therefore include
+a different mix of work. The successful-pick columns isolate returns
+that selected a process.
+
+\heading{The two workloads with concurrent processes}
+\begin{center}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Concurrent ticks} & \multicolumn{2}{c}{Forker dispatches}
+ & \multicolumn{2}{c}{Forker ticks}\\
+Policy & 1 CPU & 2 CPUs & 1 CPU & 2 CPUs & 1 CPU & 2 CPUs\\
+\midrule
+\csname @@input\endcsname ../benchmarks/arm64/paired.tex
+\bottomrule
+\end{tabular*}
+\end{center}
+Both CPUs had an open RUN interval in every two-CPU concurrent trial.
+MLFQ's CPU worker ran on CPU 0 and the I/O worker on CPU 1.
+The pair took 302, 301 and 301 ticks across trials, compared with 310
+in every single-CPU run. The other policies already finished in 301
+ticks on one CPU.
+
+\heading{How to interpret the comparison}
+TCG instruction counting schedules virtual CPUs on one host thread.
+The results measure scheduling behavior under a shared virtual clock.
+Physical scaling requires a separate experiment. The normal multicore
+test runs eight workers under all five policies on four vCPUs without
+instruction counting.
+
+Each CPU tags trace records with its identity and local tick. The
+parser rejects simultaneous ownership of one PID and cross-checks
+per-core PMU sums. Counts come from the middle trial ordered by events,
+then dispatches and elapsed ticks. Costs use the median of the three
+run means. Event counts varied for three two-CPU \artifact{forker}
+policies. All trial data is archived in \artifact{benchmarks/arm64/smp/}.
 \end{document}
