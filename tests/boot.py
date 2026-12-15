@@ -55,6 +55,9 @@ if __name__ == "__main__":
             name = "round-robin" if policy == "rr" else policy
             run("sched: switched to " + name, "sched " + policy)
             run("trace: cleared", "trace clear")
+            # Do not assume serial input takes enough ticks to exhaust an MLFQ
+            # slice. On one CPU a new ELF can only run after a spin preemption.
+            run("round 0x0000000000000002", "run hello")
             run("ev=PREEMPT", "trace 32")
         run("quantum: set to 2 ms", "quantum 2")
         run("killed pid 5", "kill 5")
