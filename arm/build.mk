@@ -27,7 +27,7 @@ endif
 ifeq ($(HOST_OS),Darwin)
 DISPLAY_BACKEND ?= cocoa
 else
-DISPLAY_BACKEND ?= gtk
+DISPLAY_BACKEND ?= sdl
 endif
 VCPU = $(if $(filter hvf,$(ACCEL)),host,cortex-a72)
 DESKTOP_DEVICES := -device ramfb \
