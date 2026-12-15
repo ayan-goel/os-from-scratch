@@ -1,3 +1,4 @@
+import subprocess
 from boot import machine
 from disk import drive
 from tempfile import TemporaryDirectory
@@ -12,4 +13,6 @@ with TemporaryDirectory() as tmp:
         run("PASS pipe EOF and backpressure","run pipetest")
         run("PASS anonymous mappings and break","run maptest")
         run("PASS libc and argv","libtest argc ok")
+        crc = subprocess.check_output(["cksum"], input=b"ok -7 42 ff").decode().strip()
+        run(crc+" trial","cksum trial")
 print("PASS guest programs")

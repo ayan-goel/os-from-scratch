@@ -71,7 +71,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
-TOOLS := libtest
+TOOLS := libtest cksum
 PROGRAMS := $(USER_PROGS) zero abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
@@ -100,3 +100,8 @@ build/libc/%.o: libc/%.c
 $(patsubst %,build/bin/%.elf,$(TOOLS)): build/bin/%.elf: build/libc/%.o build/libc/libc.o build/arm/runtime.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $(filter %.o,$^)
+
+# Keep the upstream size_t/ssize_t loop comparison intact.
+build/libc/cksum.o: third_party/sbase/cksum.c
+	@mkdir -p $(@D)
+	$(ACC) -Ilibc/include -Wno-sign-compare -c $< -o $@
