@@ -54,11 +54,44 @@ void space_destroy(Space *s) {
     s->text = NULL;
     space_sync();
 }
+uint64_t cow_copies;
+void space_share(Space *from, Space *to) {
+    to->layout = from->layout;
+    for (int i = 0; i < 512; i++)
+        if (from->alias[i]) {
+            page_ref((void *)(from->alias[i] & FRAME));
+            // The read-only bit protects both the user and supervisor aliases.
+            // An executable mapping never gains write access on a fault.
+            from->user[i] |= 128;
+            from->alias[i] |= 128;
+            to->user[i] = from->user[i];
+            to->alias[i] = from->alias[i];
+        }
+    space_sync();
+}
 int space_touch(Space *s, unsigned i, int write) {
     if (i >= 512 || !s->layout.perm[i] || (write && s->layout.perm[i] != RW_))
         return 0;
     if (!s->alias[i]) {
         space_page(s, i, s->layout.perm[i]);
+        space_sync();
+        return 1;
+    }
+    if (write && (s->user[i] & 128)) {
+        void *old = (void *)(s->user[i] & FRAME);
+        void *frame = old;
+        if (references(old) > 1) {
+            frame = page_alloc();
+            KASSERT(frame, "COW frame budget");
+            memcpy(frame, old, PAGE);
+            page_drop(old);
+            cow_copies++;
+        }
+        // Break-before-make also invalidates any stale supervisor alias.
+        s->user[i] = s->alias[i] = 0;
+        space_sync();
+        s->user[i] = (uintptr_t)frame | NORMAL | PXN | UXN | 0x43;
+        s->alias[i] = (uintptr_t)frame | NORMAL | PXN | UXN | 3;
         space_sync();
         return 1;
     }

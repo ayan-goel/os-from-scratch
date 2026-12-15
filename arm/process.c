@@ -226,7 +226,7 @@ static void syscall(proc_t *p) {
     Image *im = image(p);
     uint64_t *x = im->regs.x;
     if (x[8] == SYS_MEMSTAT) {
-        x[0] = free_pages();
+        x[0] = x[0] ? cow_copies : free_pages();
         return;
     }
     if (x[8] >= SYS_EVENT) {
@@ -306,15 +306,7 @@ static void syscall(proc_t *p) {
         dest->waiting = 0;
         dest->args = im->args;
         space_init(&dest->vm, child - proc_table);
-        dest->vm.layout = im->vm.layout;
-        for (int i = 0; i < 512; i++)
-            if (im->vm.alias[i])
-                space_page(&dest->vm, i, im->vm.layout.perm[i]);
-        space_sync();
-        for (int i = 0; i < 512; i++)
-            if (im->vm.alias[i])
-                memcpy(dest->vm.text + i * PAGE, im->vm.text + i * PAGE, PAGE);
-        sync_code(image(child));
+        space_share(&im->vm, &dest->vm);
         image(child)->regs.x[0] = 0;
         memcpy(child->name, p->name, sizeof p->name);
         child->parent = p;

@@ -12,3 +12,5 @@ void space_page(Space *space, int page, unsigned perm);
 void space_sync(void);
 void spaces_boot(uint64_t *root);
 int space_touch(Space *s,unsigned i,int write);
+void space_share(Space *from, Space *to);
+extern uint64_t cow_copies;
