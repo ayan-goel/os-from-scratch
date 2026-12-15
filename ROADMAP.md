@@ -1,17 +1,14 @@
-# Summit on ARM64
+# Summit OS roadmap
 
-The first five minutes should tell the story. Boot from a checkout with
-`make run`, open a window, save a note, run a workload, switch policies
-while it runs, and read the note again after quitting QEMU. The guest owns
-the pixels, input, processes and disk. macOS supplies a virtual machine.
+[Boot the ARM64 desktop](https://ayan-goel.github.io/os-from-scratch/) or
+[build a local VM](README.md#build-and-run). Summit runs disk programs in
+user mode, saves files across reboots and can recover from a crashed app.
+The native build adds networking and multicore execution.
 
-ARM64 is the primary kernel, default build and scheduler research target.
-Keep RISC-V as a legacy reference for the original experiments.
-Share the policy implementations, trace format, shell commands and workload
-sources so the two targets cannot quietly acquire different algorithms.
-Build ARM objects separately. Target one vCPU and QEMU's fixed virt board
-first. This avoids SMP synchronization and Apple-specific hardware drivers.
-Each phase below depends on a passing check from the previous phase.
+These phases record the implementation order and the checks for each step.
+The first desktop used kernel-side apps. The second moved them into
+separate processes. The final phases cover Freedoom and the browser build.
+RISC-V remains a legacy reference.
 
 ## 1. Boot and schedule on AArch64
 
