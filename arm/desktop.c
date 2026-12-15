@@ -26,7 +26,7 @@ static int remove_window(int app) {
     return 0;
 }
 void show(int app) {
-    if (app <= EDITOR && !server_launch(app))
+    if (!server_launch(app))
         return;
     remove_window(app);
     order[count++] = app;
@@ -72,13 +72,13 @@ void pointer(int x, int y, int down) {
             dx = x - w->x;
             dy = y - w->y;
         } else
-            click(app, x - w->x, y - w->y - TITLE);
+            server_input(app, 0, x - w->x, y - w->y - TITLE);
         return;
     }
 }
 void key(int c) {
     if (count)
-        type(focus(), c);
+        server_input(focus(), c, 0, 0);
     dirty = 1;
 }
 static void icon(int x, int y, int app) {
@@ -155,7 +155,7 @@ static void frame(int app) {
         box(cx + i, y + 20 + i, 2, 2, WHITE);
         box(cx + i, y + 20 - i, 2, 2, WHITE);
     }
-    paint(app, x, y + TITLE);
+    server_paint(app, x, y + TITLE);
 }
 static void cursor(void) {
     for (int i = 0; i < 19; i++) {
@@ -190,7 +190,7 @@ void desktop(void) {
     if (now < next)
         return;
     next = now + 16;
-    dirty |= update(focus(), now);
+
     if (!dirty && last_minute == now / 60000)
         return;
     last_minute = now / 60000;

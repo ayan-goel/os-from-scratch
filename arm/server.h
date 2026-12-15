@@ -8,3 +8,4 @@ void server_paint(int app, int x, int y);
 void server_input(int app, int key, int x, int y);
 int server_launch(int app);
 void invalidate(void);
+proc_t *server_ready(void);

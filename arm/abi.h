@@ -43,3 +43,13 @@ typedef struct {
     Doc entries[8];
     char error[64];
 } DocList;
+typedef struct {
+    int pid, state;
+    unsigned cpu_ticks, burst_count;
+    char name[16];
+} Task;
+typedef struct {
+    Task tasks[64];
+    int policy, quantum;
+    uint64_t switches;
+} Snapshot;

@@ -1,3 +1,4 @@
+#include "client.h"
 #include "runtime.h"
 #include "ui.h"
 #include "virtio.h"
@@ -27,7 +28,7 @@ static int occupied(Point p, int n) {
 }
 static void place(void) {
     // Select an empty cell by rank. Even the final fruit takes one finite pass.
-    unsigned rank = READ(cntvct_el0) % (CELLS - length);
+    unsigned rank = millis() % (CELLS - length);
     for (int i = 0; i < CELLS; i++) {
         Point p = {i % NX, i / NX};
         if (!occupied(p, length) && rank-- == 0) {
@@ -120,4 +121,12 @@ void draw_snake(int x, int y) {
         }
     }
     text(x + 18, y + 339, "Arrows to turn     Space to play or pause     R to reset", INK, UI);
+}
+
+void render(Messages *m) {
+    for (int i = 0; i < m->count; i++)
+        snake_key(m->queue[i].key);
+    snake_tick(m->focused ? SNAKE : -1, m->now);
+    box(0, 0, W, H, PAPER);
+    draw_snake(0, 0);
 }

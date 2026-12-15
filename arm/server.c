@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "fs.h"
 #include "io.h"
+#include "sched.h"
 #include "shell.h"
 #include "store.h"
 #include "ui.h"
@@ -13,7 +14,7 @@ typedef struct {
 } Client;
 static Client clients[APPS];
 static int fenced;
-static const char *names[APPS] = {"terminal", "files", "editor"};
+static const char *names[APPS] = {"terminal", "files", "editor", "tasks", "snake"};
 int server_launch(int app) {
     Client *c = &clients[app];
     if (!names[app])
@@ -57,6 +58,15 @@ void server_poll(int focus) {
     if (last != output_ring.head) {
         clients[TERMINAL].requested = 1;
         last = output_ring.head;
+    }
+    static uint64_t refresh, next;
+    if (!fenced && visible(TASKS) && millis() >= refresh) {
+        refresh = millis() + 350;
+        clients[TASKS].requested = 1;
+    }
+    if (!fenced && visible(SNAKE) && millis() >= next) {
+        next = millis() + 75;
+        clients[SNAKE].requested = 1;
     }
     int pending = 0;
     for (int i = 0; i < APPS; i++) {
@@ -142,6 +152,27 @@ long window_service(proc_t *p, uint64_t *a) {
         show(EDITOR);
         server_input(EDITOR, -1, a[0], 0);
         return 0;
+    case SYS_TASKS: {
+        Snapshot *out = user_range(p, a[0], sizeof *out, 1);
+        if (!out || app != TASKS || a[1] > 5)
+            return -1;
+        if (a[1]) {
+            char cmd[16] = "sched ";
+            const char *policy = sched_policy_name_by_index(a[1] - 1);
+            memcpy(cmd + 6, policy, strlen(policy));
+            shell_exec_command(cmd);
+        }
+        out->policy = sched_policy_index(active_sched);
+        out->quantum = timer_interval / 10000;
+        out->switches = sched_total_decisions;
+        for (int i = 0; i < NPROC; i++) {
+            proc_t *r = proc_table + i;
+            Task *t = out->tasks + i;
+            *t = (Task){r->pid, r->state, r->cpu_ticks, r->burst_count, {0}};
+            memcpy(t->name, r->name, 16);
+        }
+        return 0;
+    }
     case SYS_OUTPUT: {
         Output *out = user_range(p, a[0], sizeof *out, 1);
         if (!out || app != TERMINAL)
@@ -165,4 +196,26 @@ long window_service(proc_t *p, uint64_t *a) {
     }
     }
     return -1;
+}
+
+// Reserve a bounded turn for queued UI work. A policy such as V2 can
+// otherwise leave a newly reclassified client behind continuous CPU jobs.
+proc_t *server_ready(void) {
+    static int cursor, consecutive;
+    if (consecutive >= APPS) {
+        consecutive = 0;
+        return NULL;
+    }
+    for (int i = 0; i < APPS; i++) {
+        Client *c = &clients[cursor++ % APPS];
+        if (!c->pid || (!c->requested && !c->busy))
+            continue;
+        proc_t *p = proc_find_by_pid(c->pid);
+        if (p && p->state == RUNNABLE) {
+            consecutive++;
+            return p;
+        }
+    }
+    consecutive = 0;
+    return NULL;
 }

@@ -69,7 +69,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
 
-CLIENTS := terminal editor files
+CLIENTS := terminal editor files tasks snake
 PROGRAMS := $(USER_PROGS) zero $(CLIENTS)
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)

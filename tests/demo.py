@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with desktop(*drive(disk)) as ui:
         frame(ui)
         ui.type("run spin 2\n")
-        ui.expect("spawned pid 2")
+        ui.expect("spawned pid 4")
         frame(ui)
         ui.click(849, 496)
         ui.expect("sched: switched to v2")

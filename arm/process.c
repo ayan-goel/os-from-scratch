@@ -248,6 +248,8 @@ static void on_tick(void) {
 }
 
 static void dispatch(void) {
+    if (!measuring)
+        current = server_ready();
     // A NULL pick can also mean end of sweep. Retry once before idling.
     for (int i = 0; i < 2 && !current; i++) {
         int k = sched_policy_index(active_sched);
@@ -334,7 +336,7 @@ void boot(void) {
     out_puts("  ls            List programs and notes\n");
     out_puts("  run spin 2    Start two CPU workers\n");
     out_puts("  ps            Check process IDs\n");
-    out_puts("  kill 1        Stop a worker by ID\n\n");
+    out_puts("  kill 3        Stop a worker by ID\n\n");
     out_puts("Shell ready. Type help for commands.\n");
     for (;;) {
         if (!current)
