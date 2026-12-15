@@ -60,7 +60,7 @@ test: arm free-volume
 	python3 tests/snake.py
 	python3 tests/walkthrough.py
 	python3 tests/isolation.py
-demo: arm
+demo: arm free-volume
 	python3 tests/demo.py
 
 arm: build/os.elf build/system.img

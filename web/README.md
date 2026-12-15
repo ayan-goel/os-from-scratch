@@ -11,15 +11,15 @@ For a local test, run `python3 web/serve.py` and open
 keyboard and a 64-bit machine with room for the emulator's 2.3 GiB
 shared virtual memory are recommended. The browser profile runs one
 virtual CPU without a guest network or audio. Fullscreen and Restart
-are in the top bar. Select Serial console to see the real PL011 log.
+are in the top bar. Select Console to see the real PL011 log.
 
 ## Deployment
 
 [The deployed demo](https://ayan-goel.github.io/os-from-scratch/) runs on GitHub Pages
 from the root of the `gh-pages` branch. It uses the verified public
 Freedoom release. The hosted build splits the compressed volume into
-three parts to fit the upload limit. The local build serves the same
-bytes in one file.
+three parts to fit the upload limit. Run `make pages` for the exact
+layout in `build/pages/`. The local build serves the same bytes in one file.
 
 Upload the **contents** of `build/site/` to a dedicated HTTPS origin or
 subdirectory. Keep the JS files together and serve JavaScript as a module

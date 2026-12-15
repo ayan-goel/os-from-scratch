@@ -28,3 +28,7 @@ include game/build.mk
 .PHONY: web
 web: arm free-volume
 	python3 web/package.py
+
+.PHONY: pages
+pages: arm free-volume
+	python3 web/package.py --pages

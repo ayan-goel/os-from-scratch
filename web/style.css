@@ -126,3 +126,9 @@ pre { background:var(--screen); color:var(--inverse); font-size:13px; border-rad
   footer { height:36px; font-size:11px }
 }
 @media(prefers-reduced-motion:reduce) { progress { display:none } }
+@media(max-width:360px) {
+  h1 { font-size:14px }
+  .logo { width:18px }
+  button { padding-inline:4px }
+  header { gap:4px }
+}

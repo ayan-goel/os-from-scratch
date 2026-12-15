@@ -104,12 +104,12 @@ async function start() {
     vm.input(1,code,+down);
     if(down)held.add(code);else held.delete(code);
   }
-  canvas.onkeydown=canvas.onkeyup=e=>{
+  canvas.onkeydown=canvas.onkeyup=async e=>{
     if (e.metaKey || e.altKey) return;
     if (e.shiftKey && e.code === "Tab") {
       e.preventDefault();
       if (e.type === "keydown") {
-        if (document.fullscreenElement) document.exitFullscreen();
+        if (document.fullscreenElement) await document.exitFullscreen();
         $("guide").focus();
       }
       return;

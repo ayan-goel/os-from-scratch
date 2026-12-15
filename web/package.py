@@ -17,7 +17,8 @@ FILES = {
     "qemu-system-aarch64.worker.js": "0fe5449bd103bcac7ba9a5adc6a8eb5357d2d260522529dbe90ba95bdca910c2",
     "qemu-system-aarch64.wasm": "9780cb03a875e1c28cbbdb3ef4600b1e58ba2984bb803c25a135efd8cac6f8c6",
 }
-SITE = Path("build/site")
+pages = "--pages" in sys.argv
+SITE = Path("build/pages" if pages else "build/site")
 SITE.mkdir(parents=True,exist_ok=True)
 
 
@@ -87,13 +88,25 @@ signature=struct.unpack_from("<8I",elf,filepos+entry-first)
 meta={"entry":signature,"offset":symbols[b"scanout"]-entry,
       "address":symbols[b"scanout"],"display":symbols[b"display_state"]-entry,
       "input":symbols[b"web_input"]-symbols[b"scanout"]}
-(SITE/"layout.json").write_text(json.dumps(meta))
+
 pack("kernel.gz",elf)
 pack("system.gz",Path("build/system.img").read_bytes())
 # Only the public, isolated game fixture may be redistributed.
-pack("freedoom.gz",Path("build/game/freedoom.img").read_bytes())
+data=Path("build/game/freedoom.img").read_bytes()
+if pages:
+    # Keep each Pages upload below the per-request limit. These are
+    # contiguous parts of one gzip stream and must be decoded in order.
+    archive=gzip.compress(data,compresslevel=6,mtime=0)
+    meta["parts"]=[]
+    for pos in range(0,len(archive),4_000_000):
+        name=f"free-{len(meta['parts'])}.part"
+        (SITE/name).write_bytes(archive[pos:pos+4_000_000])
+        meta["parts"].append(name)
+else:
+    pack("freedoom.gz",data)
+(SITE/"layout.json").write_text(json.dumps(meta))
 for source,name in [
-    ("game/FREEDOOM-LICENSE","freedoom.txt"),
+    ("game/FREEDOOM-LICENSE","freedoom.txt"), ("arm/FONT-LICENSE","fonts.txt"),
     ("build/game/src/LICENSE","doomgeneric.txt"),
     ("build/game/pico/usr/share/doc/picolibc-aarch64-linux-gnu/copyright","picolibc.txt"),
     ("third_party/c4/LICENSE","c4.txt"),("third_party/sbase/LICENSE","sbase.txt")]:

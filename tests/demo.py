@@ -82,6 +82,17 @@ with tempfile.TemporaryDirectory() as tmp:
         ui.expect("Window snake pid")
         frame(ui)
 
+# Record the public release on a fresh VM, never a user-supplied IWAD.
+with desktop("-drive", "file=build/game/freedoom.img,format=raw,readonly=on,if=none,id=game",
+             "-device", "virtio-blk-device,drive=game", timeout=30) as ui:
+    ui.click(858, 24)
+    ui.expect("Game presented 48 frames")
+    ui.point(926, 385)
+    frame(ui)
+    ui.press("esc")
+    ui.expect("round=0x0000000000000003", "run io_bound")
+    frame(ui)
+
 subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", "1",
                 "-i", "build/demo/%02d.png", "-filter_complex",
                 "split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer",

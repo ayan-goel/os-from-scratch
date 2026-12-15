@@ -4,10 +4,13 @@ const files = ["kernel", "system", "freedoom"];
 const diskSize = 2 * 1024 * 1024;
 
 
-async function unpack(name) {
-  const response = await fetch(name + ".gz");
-  if (!response.ok) throw Error("Could not load " + name);
-  const bytes = new Uint8Array(await response.arrayBuffer());
+async function unpack(name, files = [name + ".gz"]) {
+  const payload = await Promise.all(files.map(async path => {
+    const response = await fetch(path);
+    if (!response.ok) throw Error("Could not load " + name + ". Check your connection and retry.");
+    return response.arrayBuffer();
+  }));
+  const bytes = new Uint8Array(await new Blob(payload).arrayBuffer());
   if (bytes[0] !== 31 || bytes[1] !== 139) return bytes;
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -50,8 +53,9 @@ export async function launch(canvas, status, disk, serial, fail) {
   const saved = db && await transaction(db);
   if (saved && saved.length !== diskSize) throw Error("Local volume has an unexpected size");
   const notes = saved || new Uint8Array(diskSize);
-  const [binary, layout, ...images] = await Promise.all([
-    unpack("emulator"), fetch("layout.json").then(r => r.json()), ...files.map(unpack)
+  const layout = await fetch("layout.json").then(r => r.json());
+  const [binary, ...images] = await Promise.all([
+    unpack("emulator"), ...files.map(name => unpack(name, name === "freedoom" ? layout.parts : undefined))
   ]);
   status("Booting ARM64");
 
