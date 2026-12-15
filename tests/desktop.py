@@ -63,7 +63,7 @@ class Screen:
 
 
 @contextmanager
-def desktop(*extra, faults=False):
+def desktop(*extra, faults=False, timeout=10):
     with tempfile.TemporaryDirectory(dir="build") as tmp, socket.socket(socket.AF_UNIX) as listener:
         path = str(Path("build", Path(tmp).name, "qmp"))
         listener.bind(path)
@@ -72,7 +72,7 @@ def desktop(*extra, faults=False):
         with machine("-qmp", "unix:" + path, "-device", "ramfb",
                      "-global", "virtio-mmio.force-legacy=false",
                      "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device",
-                     *extra, cpus=2, faults=faults) as run:
+                     *extra, cpus=2, faults=faults, timeout=timeout) as run:
             with listener.accept()[0] as client:
                 client.settimeout(5)
                 screen = Screen(client, run)
@@ -96,14 +96,14 @@ def windows(ui):
     ui.point(250, 240, False)
     settle(ui)
     moved = ui.capture("moved")
-    assert moved != original and ui.pixel(680, 400) == 0x151B2D
+    assert moved != original and ui.pixel(680, 400) == 0x11201E
     ui.click(720, 237)
     settle(ui)
     closed = ui.capture("closed")
-    assert ui.pixel(680, 400) != 0x151B2D
+    assert ui.pixel(680, 400) != 0x11201E
     ui.click(200, 20)
     settle(ui)
-    assert ui.capture("opened") != closed and ui.pixel(680, 400) == 0x151B2D
+    assert ui.capture("opened") != closed and ui.pixel(680, 400) == 0x11201E
     ui.type("ls\n")
     ui.expect("README")
     for pid in range(4,7):
@@ -112,7 +112,7 @@ def windows(ui):
         ui.click(200,20)
         ui.expect(f"Window terminal pid {pid}")
         settle(ui)
-        assert ui.pixel(680,400)==0x151B2D
+        assert ui.pixel(680,400)==0x11201E
 
 
 if __name__ == "__main__":

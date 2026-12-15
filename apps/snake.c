@@ -116,19 +116,24 @@ void draw_snake(int x, int y) {
     text(x + 398 - width(status[phase], BOLD), y + 16, status[phase], ACCENT, BOLD);
     for (int j = 0; j < NY; j++)
         for (int i = 0; i < NX; i++)
-            box(x + 17 + i * 16, y + 50 + j * 16, 16, 16, (i + j) % 2 ? 0x202b41 : 0x253148);
+            box(x + 17 + i * 16, y + 50 + j * 16, 16, 16, (i + j) % 2 ? SHELF : TERMINAL_BG);
     if (phase != WON)
-        rounded(x + 18 + target.x * 16, y + 51 + target.y * 16, 14, 14, 7, 0xff715e);
+        rounded(x + 18 + target.x * 16, y + 51 + target.y * 16, 14, 14, 6, FRUIT);
     for (int i = length - 1; i >= 0; i--) {
         int a = x + 18 + snake[i].x * 16, b = y + 51 + snake[i].y * 16;
-        rounded(a, b, 15, 15, 4, i ? 0x72d8a5 : 0xd4ff86);
+        rounded(a, b, 15, 15, 2, i ? MINT : HEAD);
         if (!i) {
             for (int side = -1; side <= 1; side += 2)
                 box(a + 6 + 3 * heading.x + side * 3 * heading.y,
                     b + 6 + 3 * heading.y + side * 3 * heading.x, 3, 3, INK);
         }
     }
-    text(x + 18, y + 339, "Arrows to turn     Space to play or pause     R to reset", INK, UI);
+    text(x + 18, y + 338, "Arrows", INK, BOLD);
+    text(x + 74, y + 338, "Turn", MUTED, UI);
+    text(x + 137, y + 338, "Space", INK, BOLD);
+    text(x + 188, y + 338, "Play / pause", MUTED, UI);
+    text(x + 334, y + 338, "R", INK, BOLD);
+    text(x + 350, y + 338, "Reset", MUTED, UI);
 }
 
 void render(Messages *m) {

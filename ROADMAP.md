@@ -1,17 +1,14 @@
-# Summit on ARM64
+# Summit OS roadmap
 
-The first five minutes should tell the story. Boot from a checkout with
-`make run`, open a window, save a note, run a workload, switch policies
-while it runs, and read the note again after quitting QEMU. The guest owns
-the pixels, input, processes and disk. macOS supplies a virtual machine.
+[Boot the ARM64 desktop](https://ayan-goel.github.io/os-from-scratch/) or
+[build a local VM](README.md#build-and-run). Summit runs disk programs in
+user mode, saves files across reboots and can recover from a crashed app.
+The native build adds networking and multicore execution.
 
-ARM64 is the primary kernel, default build and scheduler research target.
-Keep RISC-V as a legacy reference for [the original results](writeup/legacy/README.md).
-Share the policy implementations, trace format, shell commands and workload
-sources so the two targets cannot quietly acquire different algorithms.
-Build ARM objects separately. Target one vCPU and QEMU's fixed virt board
-first. This avoids SMP synchronization and Apple-specific hardware drivers.
-Each phase below depends on a passing check from the previous phase.
+These phases record the implementation order and the checks for each step.
+The first desktop used kernel-side apps. The second moved them into
+separate processes. The final phases cover Freedoom and the browser build.
+RISC-V remains a legacy reference.
 
 ## 1. Boot and schedule on AArch64
 
@@ -92,7 +89,7 @@ with runnable work and confirm the game responds to input.
    a Finder-friendly launcher and document Homebrew dependencies, input,
    disk location, recovery and the limits of the guest.
 2. Lead the README with an actual guest screenshot and a short hands-on
-   demo. Keep the research, experiment commands and paper in a deep dive.
+   demo. Keep the research and experiment commands in a deep dive.
 3. Automate headless checks with deadlines, temporary images and teardown.
    Run clean builds and the full suite before pushing the branch for draft
    review. Leave main untouched.
@@ -111,8 +108,7 @@ execution requires an Apple Silicon host and is a separate validation step.
    flipper adaptation metrics alongside dispatches and preemptions.
 3. Repeat the 40-cell matrix three times. Archive serial logs and reject
    truncated traces, mismatched process lifetimes or inconsistent counts.
-4. Generate the tables and figures from those logs and build the
-   [ARM64 paper](writeup/main.pdf). Keep measured results specific to
+4. Generate CSV tables and figures from those logs. Keep measured results specific to
    TCG. A Mac HVF run would be a separate experiment.
 
 Gate — `make benchmark` captures and analyzes 120 boots. `make report`
@@ -186,7 +182,7 @@ owns the final server protocol, failure recovery and isolation tests.
 | 13.1 | Boot secondary CPUs through PSCI with private stacks, exception state, GIC redistributors and timers. | Boot one and multiple cores, verify unique CPU IDs and timer progress on each. |
 | 13.2 | Protect shared kernel and device state. Give each CPU a run queue, assign work to idle cores and prevent double dispatch. | Stress independent CPU workers, fork/wait and shared resources. Check overlapping user execution and per-core counts with every policy. |
 | 13.3 | Extend trace and PMU accounting to distinguish CPUs and simultaneous bursts. | Validate trace lifetimes, no overlapping owners for a PID and consistency of per-core and global totals. |
-| 13.4 | Run five policies by eight workloads on one and multiple cores. Separate emulated measurements from hardware performance. | Retain raw serial evidence, validate every sample, regenerate tables, figures, README and paper, and inspect the rendered PDF. |
+| 13.4 | Run five policies by eight workloads on one and multiple cores. Separate emulated measurements from hardware performance. | Retain raw serial evidence, validate every sample, regenerate CSVs and figures, and compare the published results against the README. |
 
 ## 14. Window server isolation and release
 
@@ -227,3 +223,32 @@ distinct from AArch64 ELF executables in the documentation.
 - The release checks use Linux TCG. The Linux launcher uses SDL after
   the GTK backend stalled during a graphical boot on the test host.
   Apple Silicon HVF and Cocoa remain a separate host check.
+
+## 15. Freedoom in a user process
+
+1. Pin the open-source DoomGeneric engine and the official Freedoom Phase 1
+   release. Verify hashes, keep notices and validate the WAD directory.
+   Check the default and optional local data paths without committing
+   private game files.
+2. Add a bounded memory extension and WAD reads for the game. Validate
+   game mappings and disk bounds from EL0. Recheck the ordinary memory,
+   fork and protection tests.
+3. Cross-link a separate game ELF, wire keyboard down/up, clock and frame
+   submission to the window server, and boot it under QEMU. Inspect the
+   title and level captures. Compare frames after input and verify another
+   client remains usable after exit.
+4. Document installation, controls, provenance and limits. Exercise the
+   game from the same launcher and disk layout users receive.
+
+## 16. A browser that boots Summit
+
+1. Pin an AArch64 WebAssembly emulator and build static assets with the
+   same user ELFs. Check a real kernel UART boot and system disk discovery.
+2. Bridge guest scanout and keyboard/pointer input. Inspect a real browser
+   screenshot and use Terminal, Files and Editor through the browser.
+   Verify refresh persistence if available.
+3. Add a minimal responsive host page with load status, restart, fullscreen
+   and controls. Verify a fresh boot and handle unsupported browsers.
+4. Package for a static site. Test served assets, document deployment,
+   and verify the public URL if the host grants deployment access. Keep
+   the follow-up PR in draft.

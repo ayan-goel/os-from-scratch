@@ -55,6 +55,29 @@ enter:
     stp x21,x22,[sp,#-16]!
     stp x19,x20,[sp,#-16]!
     stp x0,xzr,[sp,#-16]!
+    // EL1 uses general registers only. Preserve the EL0 vector bank, FP
+    // control and thread pointer so migration cannot leak a peer's state.
+    ldp x1,x2,[x0,#272]
+    msr fpcr,x1
+    msr fpsr,x2
+    ldr x1,[x0,#288]
+    msr tpidr_el0,x1
+    ldp q0,q1,[x0,#304]
+    ldp q2,q3,[x0,#336]
+    ldp q4,q5,[x0,#368]
+    ldp q6,q7,[x0,#400]
+    ldp q8,q9,[x0,#432]
+    ldp q10,q11,[x0,#464]
+    ldp q12,q13,[x0,#496]
+    ldp q14,q15,[x0,#528]
+    ldp q16,q17,[x0,#560]
+    ldp q18,q19,[x0,#592]
+    ldp q20,q21,[x0,#624]
+    ldp q22,q23,[x0,#656]
+    ldp q24,q25,[x0,#688]
+    ldp q26,q27,[x0,#720]
+    ldp q28,q29,[x0,#752]
+    ldp q30,q31,[x0,#784]
     ldr x1,[x0,#248]
     msr sp_el0,x1
     ldp x1,x2,[x0,#256]
@@ -106,6 +129,27 @@ save:
     mrs x2,elr_el1
     mrs x3,spsr_el1
     stp x2,x3,[x1,#256]
+    mrs x2,fpcr
+    mrs x3,fpsr
+    stp x2,x3,[x1,#272]
+    mrs x2,tpidr_el0
+    str x2,[x1,#288]
+    stp q0,q1,[x1,#304]
+    stp q2,q3,[x1,#336]
+    stp q4,q5,[x1,#368]
+    stp q6,q7,[x1,#400]
+    stp q8,q9,[x1,#432]
+    stp q10,q11,[x1,#464]
+    stp q12,q13,[x1,#496]
+    stp q14,q15,[x1,#528]
+    stp q16,q17,[x1,#560]
+    stp q18,q19,[x1,#592]
+    stp q20,q21,[x1,#624]
+    stp q22,q23,[x1,#656]
+    stp q24,q25,[x1,#688]
+    stp q26,q27,[x1,#720]
+    stp q28,q29,[x1,#752]
+    stp q30,q31,[x1,#784]
     ldp x2,x3,[sp],#16
     stp x2,x3,[x1]
     add sp,sp,#16
@@ -121,3 +165,8 @@ save:
 .global atlas
 atlas:
     .incbin "arm/font.raw"
+
+.balign 4
+.global relief
+relief:
+    .incbin "arm/relief.raw"

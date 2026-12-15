@@ -30,3 +30,4 @@ notes/
 
 /build/
 __pycache__/
+/game-data/

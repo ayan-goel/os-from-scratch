@@ -30,3 +30,4 @@ void key(int c);
 void pointer(int x, int y, int down);
 enum { LEFT = 128, RIGHT, UP, DOWN, DEL, HOME, END };
 int queue_pair(Queue *q, Queue *tx, uintptr_t port, uint32_t features);
+int game_key(unsigned code,int value);

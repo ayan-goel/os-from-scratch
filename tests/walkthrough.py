@@ -88,5 +88,5 @@ with TemporaryDirectory() as tmp:
         assert switched == status()
         ui.press("r")
         settle(ui)
-        assert ui.pixel(471, 386) == 0xD4FF86
+        assert ui.pixel(471, 386) == 0xFFD16A
 print("PASS README walkthrough, policy changes, unsaved buffer, restart and focus")

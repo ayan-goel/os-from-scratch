@@ -74,7 +74,7 @@ static void save_note(void) {
     strcpy(d.name, name);
     memcpy(d.data, body, d.size);
     if (invoke(SYS_SAVE, (long)&d, 0, 0)) {
-        message = "Save failed. Check name, changes or space";
+        message = "Save failed. Check name or disk space.";
         return;
     }
     FileInfo st;
@@ -87,18 +87,18 @@ static void save_note(void) {
     message = "Saved to disk";
 }
 void draw_editor(int x, int y) {
-    rounded(x + 14, y + 12, 290, 30, 6, naming ? ACCENT : 0xd5dbe8);
-    rounded(x + 15, y + 13, 288, 28, 5, WHITE);
+    rounded(x + 14, y + 12, 290, 30, 3, naming ? ACCENT : LINE);
+    rounded(x + 15, y + 13, 288, 28, 2, WHITE);
     const char *tail = name;
-    while (strlen(tail) > 33)
+    while (strlen(tail) > 32)
         tail++;
     text(x + 24, y + 18, tail, INK, MONO);
     if (naming)
         box(x + 25 + width(tail, MONO), y + 19, 2, 16, ACCENT);
     button(x + 314, y + 13, 78, "New", 0);
     button(x + 401, y + 13, 93, "Save", 1);
-    rounded(x + 14, y + 54, 480, 255, 6, 0xdbe1ee);
-    rounded(x + 15, y + 55, 478, 253, 5, WHITE);
+    rounded(x + 14, y + 54, 480, 255, 3, naming ? LINE : ACCENT);
+    rounded(x + 15, y + 55, 478, 253, 2, WHITE);
     unsigned row = locate();
     if (row < top)
         top = row;
@@ -111,13 +111,22 @@ void draw_editor(int x, int y) {
             n--;
         memcpy(line, body + starts[r], n);
         int cy = y + 63 + (r - top) * 20;
+        if (!naming && (int)row == r)
+            box(x + 16, cy - 1, 476, 20, PAPER);
         text(x + 24, cy, line, INK, MONO);
         if (!naming && (int)row == r)
             box(x + 24 + (pos - starts[r]) * 8, cy + 2, 2, 16, ACCENT);
     }
-    text(x + 17, y + 321, message, MUTED, UI);
-    if (modified)
-        text(x + 419, y + 321, "Edited", ACCENT, BOLD);
+    box(x, y + 316, 510, 35, FIELD);
+    text(x + 16, y + 322, message, MUTED, UI);
+    char buf[21];
+    const char *n = decimal(buf, strlen(body));
+    text(x + 445 - width(n, MONO), y + 322, n, INK, MONO);
+    text(x + 450, y + 322, "bytes", MUTED, UI);
+    if (modified) {
+        box(x + 292, y + 25, 5, 5, ACCENT);
+        text(x + 332, y + 322, "Edited", ACCENT, BOLD);
+    }
 }
 static void doc_click(int x, int y) {
     if (y >= 12 && y <= 42) {

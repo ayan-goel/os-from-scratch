@@ -2,7 +2,7 @@ from desktop import desktop, settle
 
 
 def head(ui, col, row):
-    return ui.pixel(303+18+col*16+6, 161+40+51+row*16+6) == 0xD4FF86
+    return ui.pixel(303+18+col*16+6, 161+40+51+row*16+6) == 0xFFD16A
 
 
 if __name__ == "__main__":

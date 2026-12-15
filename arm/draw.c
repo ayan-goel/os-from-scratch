@@ -54,8 +54,16 @@ int display_init(void) {
     }
     return 0;
 }
+// Give the browser a stable scanout identity independent of the palette.
+// Odd sequence numbers mark a copy in progress, even numbers a complete frame.
+volatile uint32_t display_state[2];
 void present(void) {
+    display_state[1]++;
+    __asm__ volatile("dmb ishst" ::: "memory");
     uint64_t *a = (void *)scanout, *b = (void *)canvas;
     for (unsigned i = 0; i < sizeof(canvas) / 8; i++)
         a[i] = b[i];
+    __asm__ volatile("dmb ishst" ::: "memory");
+    display_state[0] = (uintptr_t)scanout;
+    display_state[1]++;
 }

@@ -101,7 +101,7 @@ static void keyboard(int code, int value) {
         shift = value;
     if (code == 29 || code == 97)
         ctrl = value;
-    if (!value)
+    if (game_key(code, value) || !value)
         return;
     if (code < (int)sizeof plain) {
         int c = (shift ? upper : plain)[code];
@@ -123,7 +123,35 @@ static void keyboard(int code, int value) {
     if (code == 107)
         key(END);
 }
+// When the board has no virtio input devices the browser acts as a
+// single producer in guest RAM. It publishes only complete four-word
+// records. Bound the work per tick to leave time for the focused client.
+volatile struct {
+    uint32_t head, tail;
+    uint32_t events[256][4];
+} web_input;
+
+static void drain_web(void) {
+    for (unsigned n = 0; n < 32; n++) {
+        unsigned tail = web_input.tail;
+        if (tail == web_input.head)
+            break;
+        BARRIER();
+        volatile uint32_t *record = web_input.events[tail & 255];
+        unsigned type = record[0], a = record[1], b = record[2], down = record[3];
+        BARRIER();
+        web_input.tail = tail + 1;
+        if (type == 1 && a < 128)
+            keyboard(a, !!b);
+        if (type == 2 && a < W && b < H)
+            pointer(a, b, !!down);
+    }
+}
 void input_poll(void) {
+    if (!count) {
+        drain_web();
+        return;
+    }
     static int x = W / 2, y = H / 2, down, changed;
     for (int i = 0; i < count; i++) {
         int id;

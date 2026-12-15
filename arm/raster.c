@@ -20,7 +20,12 @@ Color blend(Color a, Color b, unsigned t) {
 }
 extern const uint8_t atlas[3][95][289];
 static const uint8_t *glyph(int c, int font) {
-    return atlas[font][(c < 32 || c > 126 ? '?' : c) - 32];
+    // Bound the atlas without depending on the JIT's 32-bit CMN carry
+    // handling when a translated text loop gets hot.
+    volatile int index = c - 32;
+    if (index < 0 || index > 94)
+        return atlas[font]['?' - 32];
+    return atlas[font][index];
 }
 int width(const char *s, int font) {
     int n = 0;

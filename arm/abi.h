@@ -8,6 +8,7 @@ enum {
     SYS_SAVE,
     SYS_SHOW,
     SYS_TASKS,
+    SYS_GAME,
     SYS_MEMSTAT
 };
 #define CW 550

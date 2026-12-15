@@ -22,8 +22,9 @@
 #define STACK (USER_TEXT_BASE + USER_SIZE - PAGE)
 typedef struct {
     uint64_t x[31], sp, pc, flags;
+    uint64_t fpcr, fpsr, tls, pad, vectors[64];
 } Frame;
-_Static_assert(sizeof(Frame) == 272, "boot.S return layout");
+_Static_assert(sizeof(Frame) == 816, "boot.S return layout");
 extern int enter(Frame *);
 typedef struct {
     Space vm;
@@ -116,6 +117,9 @@ static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
 }
 
 void *user_range(proc_t *p, uint64_t va, uint64_t n, int write) {
+    if (owns_game(p->pid) && va >= GAME_HEAP && va - GAME_HEAP < REGION_SIZE &&
+        n <= REGION_SIZE - (va - GAME_HEAP))
+        return (void *)(0x4e000000UL + (va - GAME_HEAP));
     return translate(image(p), va, n, write);
 }
 static void wait_child(proc_t *p) {
@@ -154,6 +158,7 @@ static void reap(void) {
         proc_t *p = proc_table + i;
         if (p->state != ZOMBIE)
             continue;
+        game_release(p->pid);
         server_exit(p->pid);
         files_exit(p);
         space_destroy(&image(p)->vm);
@@ -241,6 +246,13 @@ void terminate_proc(proc_t *p) {
 static void syscall(proc_t *p) {
     Image *im = image(p);
     uint64_t *x = im->regs.x;
+    if (x[8] == SYS_GAME) {
+        GameInfo *info = user_range(p, x[0], sizeof(GameInfo), 1);
+        x[0] = (same(p->name, "doom") || same(p->name, "wadtest"))
+                   ? game_map(p->pid, &im->vm, info)
+                   : -1;
+        return;
+    }
     if (x[8] == SYS_MEMSTAT) {
         x[0] = x[0] ? cow_copies : free_pages();
         return;
@@ -313,6 +325,8 @@ static void syscall(proc_t *p) {
     }
         return;
     case SYS_FORK: {
+        if (owns_game(p->pid))
+            break;
         proc_t *child = allocate();
         if (!child)
             break;
@@ -343,6 +357,7 @@ static void syscall(proc_t *p) {
             Layout layout;
             if (!bin || bin->type != FT_BINARY || !plan_elf(bin->data, bin->size, &layout))
                 break;
+            game_release(p->pid);
             load(p, bin->data, &layout, name);
             return;
         }

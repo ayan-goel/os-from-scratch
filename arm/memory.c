@@ -2,7 +2,8 @@
 #include "program.h"
 
 #define RAM 0x40000000UL
-#define FRAMES 65536
+// The upper 64 MiB belongs to the optional WAD and exclusive game heap.
+#define FRAMES 49152
 static uint16_t refs[FRAMES], available[FRAMES];
 static unsigned count, first;
 extern char __ram_start[];

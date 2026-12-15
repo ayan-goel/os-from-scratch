@@ -13,7 +13,7 @@ SAMPLES = "samples.json.gz"
 
 
 def adaptation(records):
-    # Match the original paper's convention. Exclude the first preemption
+    # Match the original measurement convention. Exclude the first preemption
     # after the sleep phase and count subsequent bursts, including the first
     # one lasting at least V2's CPU allotment (five ticks).
     pid = records[0][1]

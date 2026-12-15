@@ -38,15 +38,15 @@ static void terminal(int x, int y) {
         start++;
     for (int i = start; i < ROWS; i++) {
         const char *s = lines[(row + 1 + i) % ROWS];
-        text(x + 17, y + 14 + (i - start) * 19, s, *s == '$' ? 0x69e8cb : 0xe3e7f9, MONO);
+        text(x + 17, y + 14 + (i - start) * 19, s, *s == '$' ? MINT : TERMINAL_TEXT, MONO);
     }
-    box(x + 16, y + 264, 514, 1, 0x30364c);
-    text(x + 17, y + 275, "$", 0x69e8cb, BOLD);
+    box(x + 16, y + 264, 514, 1, TERMINAL_RULE);
+    text(x + 17, y + 275, "$", MINT, BOLD);
     const char *s = line.text;
     while (width(s, MONO) > 475)
         s++;
     text(x + 37, y + 275, s, WHITE, MONO);
-    box(x + 39 + width(s, MONO), y + 277, 7, 15, 0x69e8cb);
+    box(x + 39 + width(s, MONO), y + 277, 8, 15, TITLE_ACTIVE);
 }
 
 void render(Messages *batch) {
@@ -74,6 +74,6 @@ void render(Messages *batch) {
         }
     }
     invoke(SYS_OUTPUT, (long)&output_ring, 0, 0);
-    box(0, 0, W, H, 0x151b2d);
+    box(0, 0, W, H, TERMINAL_BG);
     terminal(0, 0);
 }

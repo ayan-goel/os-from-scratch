@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Summit · Sources and licenses</title>
+<link rel="stylesheet" href="style.css">
+<body class="credits">
+<article>
+<a href="./">Back to Summit</a>
+<h1>Sources and licenses</h1>
+<p><a href="https://github.com/ayan-goel/os-from-scratch/tree/summit-play">Summit</a>
+boots as an AArch64 ELF in this browser. The guest, compositor, OS tools,
+browser adapter and build scripts are in that repository.</p>
+<h2>Emulation</h2>
+<p>QEMU Wasm 8.2.0, GPL v2. This page uses the
+<a href="https://github.com/ktock/qemu-wasm-demo-images/tree/b7c549b5e6f4c376f76483a03e983214421434ad/aarch64-alpine">AArch64 emulator</a>
+from Kohei Tokunaga's demo, with debug sections stripped and the virtual
+filesystem exposed to the local page. The upstream Linux image is excluded.
+<a href="https://github.com/ktock/qemu-wasm/tree/7ce4a680cb3b402bc4331891ea94fea0a57ec853">QEMU source</a> ·
+<a href="https://github.com/ktock/qemu-wasm-demo/tree/c8fba73e8b28e154a8be89942728cd4de1b8065f">Upstream build</a> ·
+<a href="https://github.com/ktock/qemu-wasm/blob/7ce4a680cb3b402bc4331891ea94fea0a57ec853/COPYING">License</a>.</p>
+<h2>Game</h2>
+<p>Art, levels, sprites and other game data come from
+<a href="https://github.com/freedoom/freedoom/releases/tag/v0.13.0">Freedoom Phase 1</a>
+under its <a href="freedoom.txt">BSD license</a>.
+<a href="https://github.com/ozkl/doomgeneric/tree/e257a09527062bfb986b6e5e0780839b6cbd5b71">DoomGeneric source</a> ·
+<a href="doomgeneric.txt">GPL v2</a> ·
+<a href="https://github.com/ayan-goel/os-from-scratch/tree/summit-play/game">Summit port and build recipe</a> ·
+<a href="picolibc.txt">Picolibc notices</a>.</p>
+<h2>Other software</h2>
+<p><a href="c4.txt">c4 license</a> · <a href="sbase.txt">sbase license</a> ·
+<a href="fonts.txt">DejaVu and Lato font credits</a>.</p>
+</article>
+</body>
+</html>

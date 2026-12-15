@@ -16,7 +16,7 @@ typedef struct {
 } Client;
 static Client clients[APPS];
 static int fenced;
-static const char *names[APPS] = {"terminal", "files", "editor", "tasks", "snake"};
+static const char *names[APPS] = {"terminal", "files", "editor", "tasks", "snake", "doom"};
 int server_launch(int app) {
     Client *c = &clients[app];
     if (!names[app])
@@ -59,6 +59,17 @@ void server_input(int app, int key, int x, int y) {
 void server_paint(int app, int x, int y) {
     Client *c = &clients[app];
     Window w = windows[app];
+    if (app == GAME) {
+        // The guest draws 320x200 XRGB. Double both axes only at scanout.
+        Color *src = (Color *)c->pixels;
+        for (int j = 0; j < 200; j++) {
+            Color *row = canvas[y + j * 2] + x + 1;
+            for (int i = 0; i < 320; i++)
+                row[2 * i] = row[2 * i + 1] = *src++;
+            memcpy(canvas[y + j * 2 + 1] + x + 1, row, 640 * 4);
+        }
+        return;
+    }
     // The server owns screen coordinates. A client can only replace its interior.
     for (int j = 0; j < w.h - TITLE - 4; j++)
         memcpy(&canvas[y + j][x + 1], &c->pixels[j][1], (w.w - 2) * 4);
@@ -73,11 +84,13 @@ void server_poll(int focus) {
         last = output_ring.head;
     }
     static uint64_t refresh, next;
+    // A full desktop redraw can take longer than a timer slice in Wasm.
+    // Reduce background sampling while a foreground game produces frames.
     if (!fenced && visible(TASKS) && millis() >= refresh) {
-        refresh = millis() + 350;
+        refresh = millis() + (focus == GAME ? 3000 : 600);
         clients[TASKS].requested = 1;
     }
-    if (!fenced && visible(SNAKE) && millis() >= next) {
+    if (!fenced && focus != GAME && visible(SNAKE) && millis() >= next) {
         next = millis() + 75;
         clients[SNAKE].requested = 1;
     }
@@ -110,6 +123,8 @@ long window_service(proc_t *p, uint64_t *a) {
         Messages *out = user_range(p, a[0], sizeof *out, 1);
         if (!out)
             return -1;
+        if (!c->requested && app == GAME)
+            return 0;
         if (!c->requested) {
             p->state = SLEEPING;
             p->wake_tick = ~0UL;
@@ -123,10 +138,11 @@ long window_service(proc_t *p, uint64_t *a) {
         return 1;
     }
     case SYS_FRAME: {
-        void *pixels = user_range(p, a[0], sizeof c->pixels, 0);
+        unsigned size = app == GAME ? 320 * 200 * 4 : sizeof c->pixels;
+        void *pixels = user_range(p, a[0], size, 0);
         if (!pixels)
             return -1;
-        memcpy(c->pixels, pixels, sizeof c->pixels);
+        memcpy(c->pixels, pixels, size);
         c->busy = 0;
         invalidate();
         return 0;

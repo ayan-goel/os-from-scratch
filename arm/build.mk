@@ -38,10 +38,12 @@ DESKTOP_DEVICES := -device ramfb \
 summit-data.img:
 	python3 tools/mkfs.py $@ --import-v1 summit.img
 
-run: arm summit-data.img
+run: arm summit-data.img game-volume
 	$(ARM_QEMU) -name Summit -accel $(ACCEL) -cpu $(VCPU) \
-	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES)
-test: arm
+	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES) $(GAME_DISK)
+test: arm free-volume
+	python3 tests/wad.py
+	python3 tests/game.py
 	python3 tests/image.py
 	python3 tests/loader.py
 	python3 tests/programs.py
@@ -58,7 +60,7 @@ test: arm
 	python3 tests/snake.py
 	python3 tests/walkthrough.py
 	python3 tests/isolation.py
-demo: arm
+demo: arm free-volume
 	python3 tests/demo.py
 
 arm: build/os.elf build/system.img
@@ -71,15 +73,15 @@ build/os.elf: $(ARM_OBJ) arm/kernel.ld arm/build.mk
 build/%.o: %.c
 	@mkdir -p $(@D)
 	$(ACC) $(if $(filter user/%,$<),-fwrapv) -c $< -o $@
-build/arm/boot.o: arm/boot.S arm/font.raw
+build/arm/boot.o: arm/boot.S arm/font.raw arm/relief.raw
 	@mkdir -p $(@D)
-	$(ACC) -c $< -o $@
+	$(filter-out -mgeneral-regs-only,$(ACC)) -c $< -o $@
 .SECONDARY: $(patsubst %,build/user/%.o,$(USER_PROGS) ulib)
 -include $(wildcard build/*/*.d)
 
 CLIENTS := terminal editor files tasks snake
 TOOLS := c4 wget dns ping net libtest cksum fstest fs
-PROGRAMS := $(USER_PROGS) zero protect cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
+PROGRAMS := $(USER_PROGS) zero protect wadtest cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS) doom
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o
