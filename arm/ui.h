@@ -35,3 +35,4 @@ int visible(int app);
 void snake_key(int c);
 int snake_tick(int focus, uint64_t now);
 void draw_snake(int x, int y);
+void editor_init(void);

@@ -30,4 +30,8 @@ if __name__ == "__main__":
             ui.click(705, 280)
             ui.expect("Saved document notes.txt")
             ui.expect("hello arm64", "cat notes.txt")
+            ui.expect("Saved", "write notes.txt newer")
+            ui.press("s", ctrl=True)
+            settle(ui)
+            ui.expect("newer", "cat notes.txt")
     print("PASS editor, Ctrl+S, Files after reboot and shell readback")

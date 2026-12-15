@@ -160,3 +160,6 @@ const char *save(const char *name, const char *text, unsigned length) {
     publish(slot);
     return NULL;
 }
+uint32_t version_of(int slot) {
+    return slot < 0 ? 0 : live[slot].seq;
+}

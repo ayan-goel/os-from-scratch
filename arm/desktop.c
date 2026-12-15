@@ -185,6 +185,7 @@ void desktop_init(void) {
     if (!online)
         return;
     devices();
+    editor_init();
     wallpaper();
     show(TASKS);
     show(TERMINAL);

@@ -5,7 +5,8 @@
 enum { COLS = 57, ROWS = 12 };
 static char name[32] = "notes.txt", body[MAX_TEXT + 1];
 static unsigned pos, top;
-static int naming, modified;
+static int naming, modified, source = -1;
+static uint32_t revision;
 static const char *message = "Tab switches fields     Ctrl+S saves";
 static int starts[MAX_TEXT + 2], rows;
 
@@ -40,6 +41,8 @@ static void open_note(int slot) {
         message = "Disk full. Open a file to edit it";
         return;
     }
+    source = slot;
+    revision = version_of(slot);
     memset(body, 0, sizeof body);
     memset(name, 0, sizeof name);
     if (slot >= 0) {
@@ -59,13 +62,39 @@ static void open_note(int slot) {
     naming = slot < 0;
     message = "Tab switches fields     Ctrl+S saves";
 }
+void editor_init(void) {
+    for (int i = 0; i < SLOTS; i++) {
+        if (documents[i].name && same(documents[i].name, name)) {
+            source = i;
+            revision = version_of(i);
+            memcpy(body, documents[i].data, documents[i].size);
+            pos = strlen(body);
+            return;
+        }
+    }
+}
 static void save_note(void) {
+    // A shell write can change the backing file while this buffer is hidden.
+    // Require reopening it or choosing a fresh name before replacing edits.
+    for (int i = 0; i < SLOTS; i++) {
+        if (!documents[i].name || !same(name, documents[i].name))
+            continue;
+        if (i != source || version_of(i) != revision) {
+            message = "File changed or exists. Choose a new name";
+            return;
+        }
+    }
     const char *error = save(name, body, strlen(body));
     if (error) {
         message = error;
         return;
     }
     modified = 0;
+    for (int i = 0; i < SLOTS; i++)
+        if (documents[i].name && same(name, documents[i].name)) {
+            source = i;
+            revision = version_of(i);
+        }
     message = "Saved to disk";
     uart_puts("Saved document ");
     uart_puts(name);
@@ -164,7 +193,7 @@ void edit_key(int c) {
     }
     if (c == 4) {
         modified = 0;
-        open_note(-1);
+        open_note(source < 0 && documents[SLOTS - 1].name ? 0 : source);
         return;
     }
     if (c == 9) {
