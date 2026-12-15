@@ -1,8 +1,6 @@
 # Summit
 
-[**Launch the live desktop**](https://rawcdn.githack.com/ayan-goel/os-from-scratch/428876b1a18f35ec6ceb382ca22076e982866c07/index.html) in Chrome.
-If the host shows its external content notice, select **Open the page**.
-The public demo uses a shared CDN origin. Keep personal data out of it.
+[**Launch the live desktop**](https://ayan-goel.github.io/os-from-scratch/) in Chrome.
 
 Summit is an ARM64 operating system built from scratch in C and assembly.
 Write and compile C in the guest, edit your program, reboot and run it
