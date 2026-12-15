@@ -1,3 +1,4 @@
+#include "memory.h"
 #include "abi.h"
 #include "bench.h"
 #include "board.h"
@@ -430,6 +431,7 @@ static void service(void) {
 void boot(void) {
     uart_puts("ARM64 EL1 online\n");
     board_init();
+    memory_init();
     io_init();
     fs_init();
     KASSERT(!translate(images, 0x40080000, 1, 0) && !translate(images, STACK + 4095, 4, 1),

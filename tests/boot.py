@@ -34,6 +34,7 @@ def machine(*extra, system="build/system.img"):
             return output
 
         try:
+            expect("PMM and kernel heap OK")
             expect("MMU bounds OK")
             expect("Shell ready.")
             yield expect
