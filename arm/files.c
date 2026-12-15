@@ -1,0 +1,166 @@
+#include "board.h"
+#include "files.h"
+#include "abi.h"
+#include "io.h"
+#include "server.h"
+#include "store.h"
+#define NFDS 16
+enum { INPUT, OUTPUT, REGULAR, DIRECTORY };
+typedef struct {
+    int refs, kind, flags;
+    long pos;
+    const inode_t *node;
+} Handle;
+static Handle handles[NPROC * NFDS];
+static Handle *tables[NPROC][NFDS];
+static Handle **table(proc_t *p) {
+    return tables[p - proc_table];
+}
+
+int user_string(proc_t *p, uint64_t addr, char *dst, unsigned limit) {
+    for (unsigned i = 0; i < limit; i++) {
+        char *s = user_range(p, addr + i, 1, 0);
+        if (!s)
+            return 0;
+        if (!(dst[i] = *s))
+            return 1;
+    }
+    return 0;
+}
+static int attach(proc_t *p, Handle value) {
+    for (int fd = 0; fd < NFDS; fd++)
+        if (!table(p)[fd]) {
+            for (unsigned i = 0; i < sizeof handles / sizeof(Handle); i++)
+                if (!handles[i].refs) {
+                    handles[i] = value;
+                    handles[i].refs = 1;
+                    table(p)[fd] = &handles[i];
+                    return fd;
+                }
+        }
+    return -1;
+}
+static void drop(Handle **entry) {
+    if (*entry) {
+        (*entry)->refs--;
+        *entry = NULL;
+    }
+}
+void files_init(proc_t *p) {
+    attach(p, (Handle){.kind = INPUT});
+    attach(p, (Handle){.kind = OUTPUT});
+    attach(p, (Handle){.kind = OUTPUT});
+}
+void files_exit(proc_t *p) {
+    for (int i = 0; i < NFDS; i++)
+        drop(table(p) + i);
+}
+void files_fork(proc_t *parent, proc_t *child) {
+    // Inherited descriptors share offsets. An independent open gets a new handle.
+    for (int i = 0; i < NFDS; i++) {
+        Handle *h = table(parent)[i];
+        if (h)
+            h->refs++;
+        table(child)[i] = h;
+    }
+}
+static int info(const inode_t *f, FileInfo *out) {
+    if (!f || !out)
+        return -1;
+    *out = (FileInfo){.size = f->size, .mode = MODE_FILE | (f->type == FT_TEXT ? 0644 : 0555)};
+    memcpy(out->name, f->name, strlen(f->name));
+    return 0;
+}
+static int path_call(proc_t *p, uint64_t *x) {
+    char name[PATH_LIMIT];
+    if (!user_string(p, x[0], name, sizeof name))
+        return -1;
+    if (same(name, "/") && x[8] == SYS_OPEN)
+        return attach(p, (Handle){.kind = DIRECTORY});
+    const inode_t *f = fs_lookup(name);
+    if (x[8] == SYS_STAT)
+        return info(f, user_range(p, x[1], sizeof(FileInfo), 1));
+    int flags = x[1];
+    if (!f && !(flags & O_CREAT))
+        return -1;
+    if (!f || (flags & O_TRUNC)) {
+        if (save(name, "", 0))
+            return -1;
+        f = fs_lookup(name);
+    }
+    if (!f || ((flags & 3) && f->type != FT_TEXT))
+        return -1;
+    return attach(p, (Handle){.kind = REGULAR, .flags = flags, .node = f});
+}
+long file_call(proc_t *p, uint64_t *x) {
+    if (x[8] == SYS_OPEN || x[8] == SYS_STAT)
+        return path_call(p, x);
+    if (x[0] >= NFDS)
+        return -1;
+    Handle **entry = &table(p)[x[0]], *h = *entry;
+    if (!h)
+        return -1;
+    if (x[8] == SYS_CLOSE) {
+        drop(entry);
+        return 0;
+    }
+    if (x[8] == SYS_READDIR && h->kind == DIRECTORY) {
+        FileInfo *out = user_range(p, x[1], sizeof *out, 1);
+        if (!out)
+            return -1;
+        while ((unsigned long)h->pos < NRAMFS + SLOTS) {
+            unsigned i = h->pos++;
+            const inode_t *f = i < NRAMFS ? ramfs + i : documents + (i - NRAMFS);
+            if (f->name)
+                return info(f, out) ? -1 : 1;
+        }
+        return 0;
+    }
+    const inode_t *f = h->node;
+    if (x[8] == SYS_SEEK && h->kind == REGULAR) {
+        long base = x[2] == 0 ? 0 : x[2] == 1 ? h->pos : (long)f->size;
+        long pos;
+        if (x[2] > 2 || __builtin_add_overflow(base, (long)x[1], &pos) || pos < 0 ||
+            pos > 0x7fffffff)
+            return -1;
+        return h->pos = pos;
+    }
+    if (x[8] != SYS_READ && x[8] != SYS_WRITE)
+        return -1;
+    unsigned long len = x[2];
+    if (!len)
+        return 0;
+    char *buf = user_range(p, x[1], len, x[8] == SYS_READ);
+    if (!buf)
+        return -1;
+    if (x[8] == SYS_WRITE && h->kind == OUTPUT) {
+        for (unsigned long i = 0; i < len; i++)
+            out_putc(buf[i]);
+        return len;
+    }
+    if (h->kind != REGULAR)
+        return -1;
+    if (x[8] == SYS_READ) {
+        if ((h->flags & 3) == O_WRONLY)
+            return -1;
+        if ((uint64_t)h->pos >= f->size)
+            return 0;
+        if (len > f->size - h->pos)
+            len = f->size - h->pos;
+        memcpy(buf, f->data + h->pos, len);
+        h->pos += len;
+        return len;
+    }
+    if (!(h->flags & 3) || f->size > MAX_TEXT)
+        return -1;
+    long pos = h->flags & O_APPEND ? (long)f->size : h->pos;
+    if (pos > MAX_TEXT || len > MAX_TEXT - (uint64_t)pos)
+        return -1;
+    char updated[MAX_TEXT] = {0};
+    memcpy(updated, f->data, f->size);
+    memcpy(updated + pos, buf, len);
+    if (save(f->name, updated, f->size > pos + len ? f->size : pos + len))
+        return -1;
+    h->pos = pos + len;
+    return len;
+}

@@ -86,3 +86,18 @@ enum {
     SYS_GETARGS,
     SYS_NET
 };
+#define O_RDONLY 0
+#define O_WRONLY 1
+#define O_RDWR 2
+#define O_CREAT 4
+#define O_TRUNC 8
+#define O_APPEND 16
+#define O_DIRECTORY 32
+#define PATH_LIMIT 128
+#define MODE_DIR 0040000
+#define MODE_FILE 0100000
+typedef struct {
+    char name[PATH_LIMIT];
+    uint64_t size, mtime;
+    unsigned mode, ino;
+} FileInfo;

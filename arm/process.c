@@ -2,6 +2,7 @@
 #include "bench.h"
 #include "board.h"
 #include "draw.h"
+#include "files.h"
 #include "fs.h"
 #include "io.h"
 #include "proc.h"
@@ -81,6 +82,7 @@ proc_t *proc_exec_static(const void *bin, uint64_t size, uint64_t va, const char
         return NULL;
     proc_t *p = allocate();
     if (p) {
+        files_init(p);
         load(p, bin, &l, name);
         p->state = RUNNABLE;
     }
@@ -135,6 +137,7 @@ static void reap(void) {
         proc_t *p = proc_table + i;
         if (p->state != ZOMBIE)
             continue;
+        files_exit(p);
         for (int j = 0; j < NPROC; j++)
             if (proc_table[j].parent == p)
                 proc_table[j].parent = NULL;
@@ -181,19 +184,20 @@ static void syscall(proc_t *p) {
     case SYS_GETPID:
         x[0] = p->pid;
         return;
-    case SYS_WRITE: {
-        const char *s = translate(im, x[1], x[2], 0);
-        if (x[0] != 1 || !s)
-            break;
-        for (uint64_t i = 0; i < x[2]; i++)
-            out_putc(s[i]);
-        x[0] = x[2];
+    case SYS_OPEN:
+    case SYS_CLOSE:
+    case SYS_STAT:
+    case SYS_SEEK:
+    case SYS_READDIR:
+    case SYS_READ:
+    case SYS_WRITE:
+        x[0] = file_call(p, x);
         return;
-    }
     case SYS_FORK: {
         proc_t *child = allocate();
         if (!child)
             break;
+        files_fork(p, child);
         *image(child) = *im;
         sync_code(image(child));
         image(child)->regs.x[0] = 0;

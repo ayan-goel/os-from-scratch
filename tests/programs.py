@@ -8,4 +8,5 @@ with TemporaryDirectory() as tmp:
     path.write_bytes(bytes(32768))
     with machine(*drive(path)) as run:
         run("PASS process ABI", "run abitest")
+        run("PASS file descriptions","run fdtest")
 print("PASS guest programs")
