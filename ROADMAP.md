@@ -1,0 +1,101 @@
+# From UART to a desktop on Apple Silicon
+
+The first five minutes should tell the story. Boot from a checkout with
+`make run`, open a window, save a note, run a workload, switch policies
+while it runs, and read the note again after quitting QEMU. The guest owns
+the pixels, input, processes and disk. macOS supplies a virtual machine.
+
+Keep the RISC-V target as the reference for the published scheduler runs.
+Share the policy implementations, trace format, shell commands and workload
+sources so the two targets cannot quietly acquire different algorithms.
+Build ARM objects separately. Target one vCPU and QEMU's fixed virt board
+first. This avoids SMP synchronization and Apple-specific hardware drivers.
+Each phase below depends on a passing check from the previous phase.
+
+## 1. Boot and schedule on AArch64
+
+1. Add a freestanding Clang/LLD build, linker scripts and an assembly entry.
+   Start at EL1, initialize the stack and BSS, install aligned exception
+   vectors and bring up PL011 diagnostics before enabling translation.
+2. Identity-map RAM and device registers with distinct memory attributes.
+   Give each process private text and stack mappings with EL0 permissions.
+   Validate user pointers and exercise the return path through SVC and IRQ.
+3. Configure GICv3 and the architectural timer. Charge preemption, wake
+   sleepers and feed the existing 64-slot table and policy hooks. Use the
+   generic counter for elapsed time because PMU cycles vary across hosts.
+4. Cross-build the embedded programs. Exercise fork, exec, wait, write,
+   getpid, yield, sleep and exit. Share shell dispatch with the serial port.
+
+Gate — boot headless under TCG, observe EL0 output, timer preemption and
+child reaping, switch through rr/mlfq/v1/v2/bandit, and verify a real trace.
+Rebuild the RISC-V reference separately.
+
+## 2. Draw pixels and receive input
+
+1. Configure a 32-bit RAM framebuffer through QEMU fw_cfg. This keeps
+   scanout independent of a GPU command processor. Add clipping, fills,
+   text and a readable bitmap font with its license.
+2. Discover modern virtio MMIO devices and negotiate split queues. Keep
+   DMA buffers alive through completion. Decode keyboard modifiers,
+   absolute tablet coordinates and button transitions.
+3. Keep serial diagnostics available with the display disabled.
+
+Gate — capture a monitor screendump, inspect glyphs and colors, inject
+keys and tablet events through QMP and check the guest's response.
+
+## 3. Make a desktop
+
+1. Draw an original wallpaper, taskbar, clock and cursor. Cache static
+   pixels and composite in a back buffer to avoid exposing partial frames.
+2. Track window bounds, stacking, focus, drag capture and close/reopen.
+   Constrain movement so a title bar always stays reachable.
+3. Share text, buttons and hit testing across applications. Route typing
+   to the focused window and keep desktop service independent of workloads.
+
+Gate — inspect a desktop capture. Click through overlapping windows, drag
+a title bar, close and reopen a window, and verify the pixels change.
+
+## 4. Persist documents
+
+1. Add synchronous virtio-blk requests over the same queue transport.
+   Use a separate raw disk outside cleanable build output.
+2. Implement a bounded flat text store with validated names, sizes and
+   metadata. Initialize blank media only. Keep embedded binaries read-only
+   and fail visibly on unsupported or damaged media.
+3. Expose saved files to the shell and desktop through the same lookup path.
+
+Gate — write and read on a disposable disk, quit the VM, boot a second
+VM against that image and compare contents. Check invalid input and ensure
+a clean build preserves the user's disk.
+
+## 5. Give the windows useful work
+
+1. Add small freestanding string, memory and formatting routines. Keep
+   desktop applications in a trusted event loop for now. User workloads
+   still execute at EL0. A public GUI syscall ABI can wait until the
+   toolkit stabilizes.
+2. Connect Terminal to the original shell and stdout. Support listing,
+   reading, launching and stopping processes plus live scheduler controls.
+3. Let Files open documents in Editor. Support naming, editing and saving,
+   and report capacity or disk errors without losing unsaved edits.
+4. Render live task accounting and policy controls from kernel state.
+   Implement keyboard-controlled Snake with collision and restart.
+
+Gate — drive the apps with QMP, check the saved note after reboot, and
+inspect screenshots with several windows open. Exercise a policy switch
+with runnable work and confirm the game responds to input.
+
+## 6. Ship a reproducible demo
+
+1. Select HVF, host CPU and Cocoa on Apple Silicon, TCG on Linux. Include
+   a Finder-friendly launcher and document Homebrew dependencies, input,
+   disk location, recovery and the limits of the guest.
+2. Lead the README with an actual guest screenshot and a short hands-on
+   demo. Keep the research, experiment commands and paper in a deep dive.
+3. Automate headless checks with deadlines, temporary images and teardown.
+   Run clean builds and the full suite before pushing the branch for draft
+   review. Leave main untouched.
+
+Gate — repeat the demo under TCG from clean build products, inspect the
+release captures, and verify the macOS command line. Actual HVF/Cocoa
+execution requires an Apple Silicon host and is a separate validation step.
