@@ -227,3 +227,32 @@ distinct from AArch64 ELF executables in the documentation.
 - The release checks use Linux TCG. The Linux launcher uses SDL after
   the GTK backend stalled during a graphical boot on the test host.
   Apple Silicon HVF and Cocoa remain a separate host check.
+
+## 15. Freedoom in a user process
+
+1. Pin the open-source DoomGeneric engine and the official Freedoom Phase 1
+   release. Verify hashes, keep notices and validate the WAD directory.
+   Check the default and optional local data paths without committing
+   private game files.
+2. Add a bounded memory extension and WAD reads for the game. Validate
+   game mappings and disk bounds from EL0. Recheck the ordinary memory,
+   fork and protection tests.
+3. Cross-link a separate game ELF, wire keyboard down/up, clock and frame
+   submission to the window server, and boot it under QEMU. Inspect the
+   title and level captures. Compare frames after input and verify another
+   client remains usable after exit.
+4. Document installation, controls, provenance and limits. Exercise the
+   game from the same launcher and disk layout users receive.
+
+## 16. A browser that boots Summit
+
+1. Pin an AArch64 WebAssembly emulator and build static assets with the
+   same user ELFs. Check a real kernel UART boot and system disk discovery.
+2. Bridge guest scanout and keyboard/pointer input. Inspect a real browser
+   screenshot and use Terminal, Files and Editor through the browser.
+   Verify refresh persistence if available.
+3. Add a minimal responsive host page with load status, restart, fullscreen
+   and controls. Verify a fresh boot and handle unsupported browsers.
+4. Package for a static site. Test served assets, document deployment,
+   and verify the public URL if the host grants deployment access. Keep
+   the follow-up PR in draft.
