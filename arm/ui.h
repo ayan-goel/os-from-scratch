@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 
-enum App { TERMINAL, FILES, EDITOR, TASKS, SNAKE, APPS };
+enum App { TERMINAL, FILES, EDITOR, TASKS, SNAKE, GAME, APPS };
 typedef struct {
     const char *title;
     int x, y, w, h;

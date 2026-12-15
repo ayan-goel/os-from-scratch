@@ -38,10 +38,12 @@ DESKTOP_DEVICES := -device ramfb \
 summit-data.img:
 	python3 tools/mkfs.py $@ --import-v1 summit.img
 
-run: arm summit-data.img
+run: arm summit-data.img game-volume
 	$(ARM_QEMU) -name Summit -accel $(ACCEL) -cpu $(VCPU) \
-	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES)
-test: arm
+	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES) $(GAME_DISK)
+test: arm free-volume
+	python3 tests/wad.py
+	python3 tests/game.py
 	python3 tests/image.py
 	python3 tests/loader.py
 	python3 tests/programs.py
@@ -79,7 +81,7 @@ build/arm/boot.o: arm/boot.S arm/font.raw
 
 CLIENTS := terminal editor files tasks snake
 TOOLS := c4 wget dns ping net libtest cksum fstest fs
-PROGRAMS := $(USER_PROGS) zero protect wadtest cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS)
+PROGRAMS := $(USER_PROGS) zero protect wadtest cowtest abitest fdtest pipetest maptest $(CLIENTS) $(TOOLS) doom
 build/bin/%.elf: build/user/%.o build/user/ulib.o arm/program.ld
 	@mkdir -p $(@D)
 	$(ALD) -s -z max-page-size=4096 -T arm/program.ld -o $@ $< build/user/ulib.o

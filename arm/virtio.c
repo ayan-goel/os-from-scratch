@@ -101,7 +101,7 @@ static void keyboard(int code, int value) {
         shift = value;
     if (code == 29 || code == 97)
         ctrl = value;
-    if (!value)
+    if (game_key(code, value) || !value)
         return;
     if (code < (int)sizeof plain) {
         int c = (shift ? upper : plain)[code];

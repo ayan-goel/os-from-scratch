@@ -13,10 +13,22 @@ $(GAME)/ready: game/prepare.py
 	python3 game/prepare.py sources
 	@touch $@
 
-$(GAME)/obj/%.o: $(GAME)/ready game/build.mk
+$(GAME_OBJS): $(GAME)/obj/%.o: $(GAME)/ready game/build.mk
 	@mkdir -p $(@D)
 	$(GAME_CC) -c $(DG)/$*.c -o $@
 
 .PHONY: game-objects
 game-objects: $(GAME_OBJS)
 -include $(wildcard $(GAME)/obj/*.d)
+$(GAME)/guest.o: game/guest.c arm/abi.h arm/game.h $(GAME)/ready
+	$(GAME_CC) -Iarm -Ikernel -c $< -o $@
+build/bin/doom.elf: $(GAME_OBJS) $(GAME)/guest.o game/game.ld
+	@mkdir -p $(@D)
+	$(ALD) -s --gc-sections -z max-page-size=4096 -T game/game.ld -o $@ $(GAME)/guest.o $(GAME_OBJS) -L$(PICO)/lib -lc -lm
+
+.PHONY: game-volume free-volume
+game-volume:
+	python3 game/prepare.py local
+free-volume:
+	python3 game/prepare.py free
+GAME_DISK := -drive file=build/game/game.img,format=raw,readonly=on,if=none,id=game -device virtio-blk-device,drive=game

@@ -2,11 +2,10 @@
 #include "ui.h"
 #include "virtio.h"
 
-Window windows[APPS] = {{"Terminal", 46, 70, 546, 348, 0x66e4c1},
-                        {"Files", 604, 165, 356, 377, 0xffc679},
-                        {"Editor", 265, 214, 510, 395, 0x9ed9ff},
-                        {"Tasks", 534, 432, 464, 325, 0xb3abff},
-                        {"Snake", 303, 161, 418, 414, 0xaee881}};
+Window windows[APPS] = {
+    {"Terminal", 46, 70, 546, 348, 0x66e4c1}, {"Files", 604, 165, 356, 377, 0xffc679},
+    {"Editor", 265, 214, 510, 395, 0x9ed9ff}, {"Tasks", 534, 432, 464, 325, 0xb3abff},
+    {"Snake", 303, 161, 418, 414, 0xaee881},  {"Freedoom", 191, 124, 642, 445, 0xff9477}};
 static int order[APPS], count;
 static int mx = 645, my = 339, drag = -1, dx, dy, dirty, online;
 static int focus(void) {
@@ -31,6 +30,8 @@ void show(int app) {
     // Preserve the focus edge even if two clicks arrive between redraws.
     if (focus() == SNAKE && app != SNAKE)
         server_input(SNAKE, -3, 0, 0);
+    if (focus() == GAME && app != GAME)
+        server_input(GAME, -1, 0, 0);
     remove_window(app);
     order[count++] = app;
     dirty = 1;
@@ -85,6 +86,12 @@ void key(int c) {
         server_input(focus(), c, 0, 0);
     dirty = 1;
 }
+int game_key(unsigned code, int value) {
+    if (focus() != GAME)
+        return 0;
+    server_input(GAME, code, value != 0, 0);
+    return 1;
+}
 static void icon(int x, int y, int app) {
     Color c = windows[app].tint;
     rounded(x, y, 22, 22, 5, c);
@@ -103,6 +110,9 @@ static void icon(int x, int y, int app) {
     case TASKS:
         for (int i = 0; i < 3; i++)
             box(x + 5 + i * 5, y + 11 - 3 * i, 3, 6 + i * 3, INK);
+        break;
+    case GAME:
+        text(x + 6, y + 2, "F", INK, BOLD);
         break;
     case SNAKE:
         box(x + 4, y + 5, 14, 3, INK);
@@ -134,7 +144,7 @@ static void bar(void) {
     time[1] += minutes / 60 % 24 % 10;
     time[3] += minutes % 60 / 10;
     time[4] += minutes % 10;
-    text(921, 15, time, WHITE, MONO);
+    text(939, 15, time, WHITE, MONO);
 }
 static void frame(int app) {
     Window w = windows[app];

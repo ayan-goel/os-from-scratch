@@ -117,6 +117,9 @@ static void *translate(Image *im, uint64_t addr, uint64_t len, int write) {
 }
 
 void *user_range(proc_t *p, uint64_t va, uint64_t n, int write) {
+    if (owns_game(p->pid) && va >= GAME_HEAP && va - GAME_HEAP < REGION_SIZE &&
+        n <= REGION_SIZE - (va - GAME_HEAP))
+        return (void *)(0x4e000000UL + (va - GAME_HEAP));
     return translate(image(p), va, n, write);
 }
 static void wait_child(proc_t *p) {
