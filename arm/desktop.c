@@ -151,7 +151,7 @@ static void brand(void) {
                 box(41 - (j - 12) * 2 / 3, 14 + j, 1 + 2 * ((j - 12) * 2 / 3), 1, SHELF);
         }
     }
-    text(62, 14, "Summit", WHITE, BOLD);
+    text(62, 14, "ARM64", WHITE, BOLD);
     box(138, 10, 1, 28, TERMINAL_RULE);
 }
 static void bar(void) {

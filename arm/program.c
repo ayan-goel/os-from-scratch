@@ -89,7 +89,7 @@ static int fetch(uint64_t offset) {
     return status == 0;
 }
 void fs_init(void) {
-    static const uint8_t info[] = "Summit ARM64. Programs run at EL0. Try run hello.\n";
+    static const uint8_t info[] = "ARM64 Operating System. Programs run at EL0. Try run hello.\n";
     ramfs[NRAMFS++] = (inode_t){"README", info, sizeof(info) - 1, FT_TEXT};
     for (uintptr_t p = 0xa000000; p < 0xa004000; p += 512) {
         if (REG(p) != 0x74726976 || REG(p + 8) != 2 || REG(p + 0x100) != sizeof disk / 512)

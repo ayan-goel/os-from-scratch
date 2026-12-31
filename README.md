@@ -1,10 +1,12 @@
-# Summit OS
+# ARM64 Operating System
 
-[**Boot Summit in Chrome**](https://ayan-goel.github.io/os-from-scratch/) · [Watch the demo](docs/summit.gif) · [Run locally](#build-and-run)
+[**Boot it in Chrome**](https://ayan-goel.github.io/os-from-scratch/) · [Watch it run on a Mac](https://ayan-goel.github.io/os-from-scratch/mac-demo.mp4) · [Run locally](#build-and-run)
 
-Summit is a small ARM64 operating system written in C and assembly. You can write a C program in one window, compile it in another, restart the machine and run the saved program again. Each app runs in its own address space, including the game.
+A small ARM64 operating system written in C and assembly. You can write a C program in one window, compile it in another, restart the machine and run the saved program again. Each app runs in its own address space, including the game.
 
-![Summit running a C program, pinging the gateway and showing two CPU workers in Tasks](docs/desktop.png)
+[![Freedoom running on the ARM64 Operating System on an Apple M3 Pro. Click to play the video](web/mac-demo.jpg)](https://ayan-goel.github.io/os-from-scratch/mac-demo.mp4)
+
+The [63-second video](https://ayan-goel.github.io/os-from-scratch/mac-demo.mp4) shows `make run` on an Apple M3 Pro.
 
 The browser runs the ARM64 kernel in QEMU WebAssembly. Use a physical keyboard. Press **Shift+Tab** to return to the browser controls. The demo uses one virtual CPU and saves its disk in this browser. Run locally for networking and up to four CPUs.
 
@@ -21,7 +23,7 @@ c4 main.c
 
 The result starts with `exit(42)`. Click **Files**, then **main.c**. Change the 7 to an 8 in **Editor** and press **Control-S**. Run `c4 main.c` again for `exit(48)`. The [c4 port](third_party/c4/README.md) compiles a subset of C to bytecode and executes it inside the guest.
 
-![Editing the program in Summit](docs/editor.png)
+![Editing the program](docs/editor.png)
 
 In Files, click a name to open it or select its icon to rename or delete it. You can also manage the same directory tree in Terminal. Try `mkdir work`, `mv main.c work/main.c`, `ls work` and `cksum work/main.c`. The [checksum utility](third_party/sbase/README.md) comes from sbase.
 
@@ -29,15 +31,17 @@ In Files, click a name to open it or select its icon to rename or delete it. You
 
 Click **Freedoom** or type `doom` in Terminal. The [DoomGeneric port](game/README.md) starts the first level with art and levels from **Freedoom Phase 1**. Use the arrows to move and turn, A/D to strafe, E to interact, Space to fire and Esc for the menu. Audio and game saves are disabled.
 
-![Freedoom running as a Summit user process in Chrome](docs/browser.png)
+![Freedoom running as a user process in Chrome](docs/browser.png)
 
 **[Snake](docs/snake.png)** uses arrows to turn, Space to pause and R to reset. Switch windows and it pauses automatically.
 
 ### See what survives a crash
 
-Leave some unsaved text in Editor. Open Snake and press **Control-K**. This test shortcut attempts a write to kernel memory. Summit reports the fault in Terminal and closes Snake. Keep typing in Editor, save your work and reopen Snake. Run `ps` to see the new process ID.
+Leave some unsaved text in Editor. Open Snake and press **Control-K**. This test shortcut attempts a write to kernel memory. The system reports the fault in Terminal and closes Snake. Keep typing in Editor, save your work and reopen Snake. Run `ps` to see the new process ID.
 
 ### Watch two cores work
+
+![Two CPU workers in Tasks after switching schedulers](docs/desktop.png)
 
 In a local VM, run `cores`, then `run spin 2`. Open **Tasks** to see both workers accrue CPU ticks. Switch policies while they run, or type `quantum 5` to change the timer interval. Use `ps` and `kill <pid>` to stop each worker. Type `help` for the rest of the shell commands.
 
@@ -51,7 +55,7 @@ printf '<h1>Hello from the host</h1>\n' > index.html
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Back in **Summit**, run `wget http://10.0.2.2:8080/index.html page`, then `cat page`. Stop the host server with Control-C. The client handles one plain HTTP connection at a time and expects a close-delimited 200 response of up to 32 KiB including headers. TLS, redirects and chunked encoding are unsupported.
+Back in the **guest**, run `wget http://10.0.2.2:8080/index.html page`, then `cat page`. Stop the host server with Control-C. The client handles one plain HTTP connection at a time and expects a close-delimited 200 response of up to 32 KiB including headers. TLS, redirects and chunked encoding are unsupported.
 
 ## How it works
 
@@ -73,7 +77,7 @@ brew install llvm lld qemu python zstd
 make run
 ```
 
-You can also open [Summit.command](Summit.command) in Finder. The launcher selects HVF and Cocoa. Use `make run ACCEL=tcg` for software emulation. Quit QEMU with Command-Q. The Mac path still needs an Apple Silicon test.
+`make run` needs about 2 GB for the Homebrew tools. You can also open [Summit.command](Summit.command) in Finder. The launcher selects HVF and Cocoa. Use `make run ACCEL=tcg` for software emulation. Quit QEMU with Command-Q. Tested on an Apple M3 Pro with macOS 27, QEMU 10.2 and LLVM 23. `make test ACCEL=hvf` runs the guest tests on the Mac's own CPU.
 
 **Ubuntu 24.04.** The Linux launcher uses SDL and TCG.
 

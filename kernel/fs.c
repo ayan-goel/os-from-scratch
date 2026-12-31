@@ -40,7 +40,7 @@ static const char readme_text[] =
     "os-from-scratch\n"
     "---------------\n"
 #ifdef __aarch64__
-    "Summit runs on AArch64. Use Files to open notes, Editor to save.\n"
+    "ARM64 Operating System. Use Files to open notes, Editor to save.\n"
     "Try run spin 2, then switch policies in Tasks.\n"
 #else
     "A RISC-V kernel built from bare metal, ending in an online-learning\n"

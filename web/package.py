@@ -112,7 +112,7 @@ for source,name in [
     ("third_party/c4/LICENSE","c4.txt"),("third_party/sbase/LICENSE","sbase.txt")]:
     shutil.copyfile(source,SITE/name)
 for file in Path("web").iterdir():
-    if file.suffix in (".js",".css",".html",".svg") or file.name=="_headers":
+    if file.suffix in (".js",".css",".html",".svg",".mp4",".jpg") or file.name=="_headers":
         shutil.copyfile(file,SITE/file.name)
 (SITE/".nojekyll").touch()
 print("Built static site in",SITE)

@@ -15,7 +15,7 @@ function fail(error, unsupported = false) {
   $("cover").hidden = false;
   $("state").textContent = "Stopped";
   $("phase").textContent = unsupported ? "Browser requirements" : "Virtual machine";
-  $("heading").textContent = unsupported ? "This browser can’t run Summit" : "Summit couldn’t start";
+  $("heading").textContent = unsupported ? "This browser can’t run the demo" : "The system couldn’t start";
   $("detail").textContent = error.message || String(error);
   document.querySelector("progress").hidden = true;
   $("retry").hidden = unsupported;
@@ -31,6 +31,13 @@ function help(show) {
 }
 
 $("guide").onclick = () => help(true);
+$("watch").onclick = () => {
+  // Focus follows the scroll so the keyboard reaches the player, not the VM.
+  const video = document.querySelector("video");
+  $("mac").scrollIntoView();
+  video.focus({preventScroll:true});
+  video.play().catch(() => { /* The player's own controls still work. */ });
+};
 $("logs").onclick = () => help(false);
 $("close").onclick = () => dialog.close();
 $("retry").onclick = () => location.reload();
