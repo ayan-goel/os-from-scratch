@@ -3,17 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Summit OS · ARM64</title>
-  <meta name="description" content="Boot Summit, an ARM64 operating system running locally in QEMU WebAssembly.">
+  <title>ARM64 Operating System</title>
+  <meta name="description" content="Boot an ARM64 operating system in your browser, or watch it run natively on a Mac.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <h1><svg class="logo" viewBox="0 0 36 24" aria-hidden="true">
       <path fill="currentColor" d="M0 22 13 2l4 6L8 22zm12 0L23 5l11 17h-8l-3-5-3 5z"/>
-    </svg>Summit<span>OS</span></h1>
+    </svg>ARM64<span>Operating System</span></h1>
     <span id="state" role="status">Starting</span>
     <nav aria-label="Virtual machine">
+      <button id="watch">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Mac video
+      </button>
       <button id="guide" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m2 0h1m2 0h1m2 0h1m2 0h.2M6 12h1m2 0h1m2 0h1m2 0h1m2 0h.2M8 15h8"/></svg>Controls
       </button>
@@ -27,11 +30,11 @@
   <main>
     <div id="monitor">
       <div id="glass">
-        <canvas tabindex="0" width="1024" height="768" aria-label="Summit desktop" aria-describedby="release"></canvas>
+        <canvas tabindex="0" width="1024" height="768" aria-label="ARM64 Operating System desktop" aria-describedby="release"></canvas>
         <section id="cover" aria-live="polite">
           <div class="boot">
             <div id="phase">ARM64 · QEMU Wasm</div>
-            <h2 id="heading">Starting Summit</h2>
+            <h2 id="heading">Starting ARM64 Operating System</h2>
             <p id="detail">Loading the emulator and disks…</p>
             <progress aria-label="Boot in progress"></progress>
             <button id="retry" hidden>Try again</button>
@@ -45,6 +48,13 @@
       </footer>
     </div>
   </main>
+  <section id="mac" aria-labelledby="mac-title">
+    <h2 id="mac-title">Running on a Mac</h2>
+    <p>The same system booted with <code>make run</code> on an Apple M3 Pro. The Mac's own CPU cores run it, so it is faster than the browser version and adds networking and a second core.</p>
+    <!-- Loading waits for a click so the video never competes with the emulator download. -->
+    <video controls playsinline muted preload="none" poster="mac-demo.jpg" width="1024" height="824" src="mac-demo.mp4" aria-describedby="mac-scenes"></video>
+    <p id="mac-scenes">Compile and edit a C program, ping and look up a host, switch schedulers, crash Snake without losing the desktop, then play Freedoom. 63 seconds, no sound. <a href="https://github.com/ayan-goel/os-from-scratch#build-and-run">Run it on your Mac</a></p>
+  </section>
   <noscript>This desktop needs JavaScript and WebAssembly. Enable JavaScript and reload.</noscript>
   <dialog aria-labelledby="dialog-name">
     <div class="dialog-head">

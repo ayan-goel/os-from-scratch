@@ -24,7 +24,7 @@
 }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
-body { margin:0; min-height:100vh; min-height:100dvh; display:grid; grid-template-rows:auto 1fr }
+body { margin:0; min-height:100vh; min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto }
 header,nav,h1,#state,button,footer,#release,.dialog-head { display:flex; align-items:center }
 header {
   background:var(--surface);
@@ -101,7 +101,11 @@ pre { background:var(--screen); color:var(--inverse); font-size:13px; border-rad
 .credits article { max-width:680px; margin:5vh auto }
 .credits h1 { font-size:26px; margin-top:20px }
 .credits h2 { margin-top:20px }
-:fullscreen header,:fullscreen footer { display:none }
+#mac { width:min(calc(100vw - 32px),960px); margin:32px auto 64px; scroll-margin-top:16px }
+#mac p { margin:8px 0 16px; color:var(--secondary); max-width:72ch }
+video { display:block; width:100%; height:auto; background:var(--screen); outline:1px solid var(--ink) }
+video:focus-visible { outline:3px solid var(--focus); outline-offset:2px }
+:fullscreen header,:fullscreen footer,:fullscreen #mac { display:none }
 :fullscreen main { padding:0; background:var(--ink); height:100dvh }
 :fullscreen #monitor { width:min(100vw,calc(100dvh * 4 / 3)) }
 :fullscreen canvas:focus-visible { outline:none }
@@ -113,13 +117,13 @@ pre { background:var(--screen); color:var(--inverse); font-size:13px; border-rad
   #spec b { margin:0 }
 }
 @media(max-width:690px),(max-height:570px) {
-  body { grid-template-rows:auto 1fr }
+  body { grid-template-rows:auto 1fr auto }
   header { height:48px; padding-inline:8px; gap:8px }
   h1 { font-size:16px }
   h1 span,#state,#release,nav button:not(#expand) svg { display:none }
   .logo { width:24px; margin-right:4px }
   nav { gap:0 }
-  button { font-size:12px; padding-inline:6px }
+  button { font-size:12px; padding-inline:4px }
   #expand span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   main { padding:8px 8px 0 }
   #monitor { width:min(calc(100vw - 16px),calc((100dvh - 92px)*4 / 3)) }
