@@ -8,8 +8,11 @@ from contextlib import contextmanager
 
 @contextmanager
 def machine(*extra, timeout=10, cpus=1, faults=False, system="build/system.img"):
+    # TCG stays the default so results match on every host. ACCEL=hvf runs the
+    # same checks on Apple Silicon hardware, which rejects emulated CPU models.
+    accel = os.getenv("ACCEL", "tcg")
     args = ["qemu-system-aarch64", "-machine", "virt,gic-version=3", "-smp", str(cpus), "-nic", "none",
-            "-cpu", "cortex-a72", "-accel", "tcg", "-m", "256M", "-display", "none",
+            "-cpu", "host" if accel == "hvf" else "cortex-a72", "-accel", accel, "-m", "256M", "-display", "none",
             "-serial", "stdio", "-monitor", "none", "-kernel", "build/os.elf",
             "-global","virtio-mmio.force-legacy=false",
             "-drive",f"file={system},format=raw,if=none,id=sys,readonly=on",

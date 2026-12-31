@@ -1,4 +1,4 @@
-# Summit in Chrome
+# Browser demo
 
 Run `make web` from the repository root. This builds the native ARM64
 guest and the public Freedoom disk, checks the pinned QEMU Wasm files
@@ -12,6 +12,12 @@ keyboard and a 64-bit machine with room for the emulator's 2.3 GiB
 shared virtual memory are recommended. The browser profile runs one
 virtual CPU without a guest network or audio. Fullscreen and Restart
 are in the top bar. Select Console to see the real PL011 log.
+
+## Mac video
+
+`mac-demo.mp4` is a native `make run` session on an Apple M3 Pro with HVF and
+two CPUs. QEMU exported its own display at 30 frames per second, so no other
+part of the Mac screen is in the recording. The caption strip was added later.
 
 ## Deployment
 
@@ -47,7 +53,7 @@ from a checkout with permission to create the branch:
 make web
 git -C build/site init -b gh-pages
 git -C build/site add .
-git -C build/site commit -m "Deploy Summit guest"
+git -C build/site commit -m "Deploy browser demo"
 git -C build/site push https://github.com/ayan-goel/os-from-scratch.git HEAD:gh-pages
 ```
 

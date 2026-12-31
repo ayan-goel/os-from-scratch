@@ -494,7 +494,7 @@ void boot(void) {
     mount_disk();
     net_init();
     desktop_init();
-    out_puts("Summit  /  ARM64  /  ");
+    out_puts("ARM64 Operating System  /  ");
     out_putdec(cpu_count);
     out_puts(cpu_count == 1 ? " CPU online\n\n" : " CPUs online\n\n");
     out_puts("  write main.c int main(){return 6*7;}\n");

@@ -39,7 +39,7 @@ summit-data.img:
 	python3 tools/mkfs.py $@ --import-v1 summit.img
 
 run: arm summit-data.img game-volume
-	$(ARM_QEMU) -name Summit -accel $(ACCEL) -cpu $(VCPU) \
+	$(ARM_QEMU) -name "ARM64 Operating System" -accel $(ACCEL) -cpu $(VCPU) \
 	    -display $(DISPLAY_BACKEND) $(DESKTOP_DEVICES) $(GAME_DISK)
 test: arm free-volume
 	python3 tests/wad.py
@@ -69,10 +69,6 @@ headless: arm
 
 build/os.elf: $(ARM_OBJ) arm/kernel.ld arm/build.mk
 	$(ALD) -T arm/kernel.ld -o $@ $(ARM_OBJ)
-# These arithmetic workloads intentionally wrap their signed accumulators.
-build/%.o: %.c
-	@mkdir -p $(@D)
-	$(ACC) $(if $(filter user/%,$<),-fwrapv) -c $< -o $@
 build/arm/boot.o: arm/boot.S arm/font.raw arm/relief.raw
 	@mkdir -p $(@D)
 	$(filter-out -mgeneral-regs-only,$(ACC)) -c $< -o $@
@@ -120,3 +116,11 @@ build/bin/dns.elf build/bin/ping.elf build/bin/wget.elf: build/libc/inet.o
 build/libc/c4.o: third_party/c4/c4.c
 	@mkdir -p $(@D)
 	$(ACC) -Ilibc/include -fwrapv -Wno-parentheses -Wno-sign-compare -c $< -o $@
+
+# Keep this generic rule last. macOS ships GNU Make 3.81, which takes the first
+# matching pattern instead of the most specific one, so an earlier position
+# would drop the libc include path from the app and libc rules above.
+# These arithmetic workloads intentionally wrap their signed accumulators.
+build/%.o: %.c
+	@mkdir -p $(@D)
+	$(ACC) $(if $(filter user/%,$<),-fwrapv) -c $< -o $@
